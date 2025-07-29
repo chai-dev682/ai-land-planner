@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ const Projects = () => {
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   const fetchProjects = async () => {
     if (!user) return;
@@ -169,7 +171,7 @@ const Projects = () => {
                       Created {new Date(project.created_at).toLocaleDateString()}
                     </span>
                   </div>
-                  <Button className="w-full mt-4" variant="outline">
+                  <Button className="w-full mt-4" variant="outline" onClick={() => navigate(`/projects/${project.id}`)}>
                     Open Project
                   </Button>
                 </div>

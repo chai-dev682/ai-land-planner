@@ -9,6 +9,8 @@ import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
 import Projects from "./pages/Projects";
+import ProjectDetail from "./pages/ProjectDetail";
+import ProjectResults from "./pages/ProjectResults";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -31,6 +33,16 @@ const App = () => (
             <Route path="/projects" element={
               <DashboardLayout>
                 <Projects />
+              </DashboardLayout>
+            } />
+            <Route path="/projects/:id" element={
+              <DashboardLayout>
+                <ProjectDetail />
+              </DashboardLayout>
+            } />
+            <Route path="/projects/:id/results" element={
+              <DashboardLayout>
+                <ProjectResults />
               </DashboardLayout>
             } />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
