@@ -1,43 +1,88 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { CreateProjectDialog } from '@/components/CreateProjectDialog';
+import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, FileText, Calendar, Trash2 } from 'lucide-react';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { CreateProjectDialog } from '@/components/CreateProjectDialog';
+import { UserRoleManager } from '@/components/UserRoleManager';
+import { useNavigate } from 'react-router-dom';
+import { 
+  Plus, 
+  FolderOpen, 
+  Calendar, 
+  FileText,
+  MoreVertical,
+  Settings,
+  Trash2
+} from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 interface Project {
   id: string;
   name: string;
   description: string | null;
-  survey_file_name: string | null;
-  survey_file_url: string | null;
+  status: 'draft' | 'in_progress' | 'under_review' | 'approved' | 'completed';
   created_at: string;
   updated_at: string;
+  file_count?: number;
 }
 
 const Projects = () => {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
   const { user } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (user) {
+      fetchProjects();
+    }
+  }, [user]);
 
   const fetchProjects = async () => {
     if (!user) return;
 
     try {
-      const { data, error } = await supabase
+      // Fetch projects with file count
+      const { data: projectsData, error: projectsError } = await supabase
         .from('projects')
-        .select('*')
+        .select(`
+          id,
+          name,
+          description,
+          status,
+          created_at,
+          updated_at
+        `)
         .eq('user_id', user.id)
-        .order('created_at', { ascending: false });
+        .order('updated_at', { ascending: false });
 
-      if (error) throw error;
-      setProjects(data || []);
+      if (projectsError) throw projectsError;
+
+      // Get file counts for each project
+      const projectsWithFileCounts = await Promise.all(
+        (projectsData || []).map(async (project) => {
+          const { count } = await supabase
+            .from('project_files')
+            .select('*', { count: 'exact' })
+            .eq('project_id', project.id);
+          
+          return {
+            ...project,
+            file_count: count || 0
+          };
+        })
+      );
+
+      setProjects(projectsWithFileCounts);
     } catch (error) {
       console.error('Error fetching projects:', error);
       toast({
@@ -55,15 +100,17 @@ const Projects = () => {
       const { error } = await supabase
         .from('projects')
         .delete()
-        .eq('id', projectId);
+        .eq('id', projectId)
+        .eq('user_id', user?.id);
 
       if (error) throw error;
 
-      setProjects(prev => prev.filter(p => p.id !== projectId));
       toast({
         title: "Success",
         description: "Project deleted successfully"
       });
+
+      fetchProjects(); // Refresh the list
     } catch (error) {
       console.error('Error deleting project:', error);
       toast({
@@ -74,9 +121,16 @@ const Projects = () => {
     }
   };
 
-  useEffect(() => {
-    fetchProjects();
-  }, [user]);
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'draft': return 'bg-gray-100 text-gray-800';
+      case 'in_progress': return 'bg-blue-100 text-blue-800';
+      case 'under_review': return 'bg-yellow-100 text-yellow-800';
+      case 'approved': return 'bg-green-100 text-green-800';
+      case 'completed': return 'bg-purple-100 text-purple-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
 
   if (loading) {
     return (
@@ -90,10 +144,8 @@ const Projects = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Projects</h1>
-          <p className="text-muted-foreground">
-            Manage your subdivision planning projects
-          </p>
+          <h1 className="text-3xl font-bold font-playfair">Projects</h1>
+          <p className="text-muted-foreground">Manage your subdivision planning projects</p>
         </div>
         <CreateProjectDialog onProjectCreated={fetchProjects}>
           <Button>
@@ -103,83 +155,92 @@ const Projects = () => {
         </CreateProjectDialog>
       </div>
 
-      {projects.length === 0 ? (
-        <Card className="text-center py-12">
-          <CardContent>
-            <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-            <h3 className="text-lg font-semibold mb-2">No projects yet</h3>
-            <p className="text-muted-foreground mb-4">
-              Create your first subdivision planning project to get started.
-            </p>
-            <CreateProjectDialog onProjectCreated={fetchProjects}>
-              <Button>
-                <Plus className="h-4 w-4 mr-2" />
-                Create Project
-              </Button>
-            </CreateProjectDialog>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {projects.map((project) => (
-            <Card key={project.id} className="hover:shadow-md transition-shadow">
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div className="space-y-1">
-                    <CardTitle className="text-lg">{project.name}</CardTitle>
-                    {project.description && (
-                      <CardDescription>{project.description}</CardDescription>
-                    )}
-                  </div>
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive">
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Delete Project</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          Are you sure you want to delete "{project.name}"? This action cannot be undone.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction 
-                          onClick={() => deleteProject(project.id)}
-                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                        >
-                          Delete
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {project.survey_file_name && (
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <FileText className="h-4 w-4" />
-                      <span className="truncate">{project.survey_file_name}</span>
-                    </div>
-                  )}
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Calendar className="h-4 w-4" />
-                    <span>
-                      Created {new Date(project.created_at).toLocaleDateString()}
-                    </span>
-                  </div>
-                  <Button className="w-full mt-4" variant="outline" onClick={() => navigate(`/projects/${project.id}`)}>
-                    Open Project
+      <div className="grid gap-6 lg:grid-cols-4">
+        {/* User Role Display */}
+        <div className="lg:col-span-1">
+          <UserRoleManager />
+        </div>
+
+        {/* Projects Grid */}
+        <div className="lg:col-span-3">
+          {projects.length === 0 ? (
+            <Card className="professional-card">
+              <CardContent className="flex flex-col items-center justify-center py-12">
+                <FolderOpen className="h-12 w-12 text-muted-foreground mb-4" />
+                <h3 className="text-lg font-semibold mb-2">No projects yet</h3>
+                <p className="text-muted-foreground text-center mb-4">
+                  Create your first subdivision planning project to get started
+                </p>
+                <CreateProjectDialog onProjectCreated={fetchProjects}>
+                  <Button>
+                    <Plus className="h-4 w-4 mr-2" />
+                    Create Project
                   </Button>
-                </div>
+                </CreateProjectDialog>
               </CardContent>
             </Card>
-          ))}
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {projects.map((project) => (
+                <Card key={project.id} className="professional-card hover:shadow-lg transition-shadow cursor-pointer">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1" onClick={() => navigate(`/projects/${project.id}`)}>
+                        <CardTitle className="text-lg line-clamp-1">{project.name}</CardTitle>
+                        <div className="flex items-center gap-2 mt-2">
+                          <Badge className={getStatusColor(project.status)}>
+                            {project.status.replace('_', ' ')}
+                          </Badge>
+                        </div>
+                      </div>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="sm">
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => navigate(`/projects/${project.id}`)}>
+                            <Settings className="h-4 w-4 mr-2" />
+                            Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuItem 
+                            onClick={() => deleteProject(project.id)}
+                            className="text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </CardHeader>
+                  <CardContent 
+                    className="pt-0 cursor-pointer" 
+                    onClick={() => navigate(`/projects/${project.id}`)}
+                  >
+                    {project.description && (
+                      <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
+                        {project.description}
+                      </p>
+                    )}
+                    <div className="flex items-center justify-between text-sm text-muted-foreground">
+                      <div className="flex items-center gap-1">
+                        <Calendar className="h-4 w-4" />
+                        {new Date(project.created_at).toLocaleDateString()}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <FileText className="h-4 w-4" />
+                        {project.file_count || 0} files
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 };

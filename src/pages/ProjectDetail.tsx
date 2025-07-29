@@ -12,6 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { ArrowLeft, Settings, MapPin, Calculator, Brain, Upload } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { FileUpload } from '@/components/FileUpload';
+import { ZoningParametersForm } from '@/components/ZoningParametersForm';
 
 interface Project {
   id: string;
@@ -305,104 +306,13 @@ const ProjectDetail = () => {
         </TabsContent>
 
         <TabsContent value="zoning">
-          <Card className="professional-card">
-            <CardHeader>
-              <CardTitle>Zoning Requirements & Layout Parameters</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="zoningType">Zoning Type</Label>
-                  <Select value={zoning.zoningType} onValueChange={(value) => setZoning(prev => ({ ...prev, zoningType: value }))}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select zoning type" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="residential-single">Single Family Residential</SelectItem>
-                      <SelectItem value="residential-multi">Multi-Family Residential</SelectItem>
-                      <SelectItem value="mixed-use">Mixed Use</SelectItem>
-                      <SelectItem value="commercial">Commercial</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="minLotSize">Minimum Lot Size (sq ft)</Label>
-                  <Input
-                    id="minLotSize"
-                    value={zoning.minLotSize}
-                    onChange={(e) => setZoning(prev => ({ ...prev, minLotSize: e.target.value }))}
-                    placeholder="e.g., 5000"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="setbackFront">Front Setback (ft)</Label>
-                  <Input
-                    id="setbackFront"
-                    value={zoning.setbackFront}
-                    onChange={(e) => setZoning(prev => ({ ...prev, setbackFront: e.target.value }))}
-                    placeholder="e.g., 25"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="setbackRear">Rear Setback (ft)</Label>
-                  <Input
-                    id="setbackRear"
-                    value={zoning.setbackRear}
-                    onChange={(e) => setZoning(prev => ({ ...prev, setbackRear: e.target.value }))}
-                    placeholder="e.g., 20"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="setbackSide">Side Setback (ft)</Label>
-                  <Input
-                    id="setbackSide"
-                    value={zoning.setbackSide}
-                    onChange={(e) => setZoning(prev => ({ ...prev, setbackSide: e.target.value }))}
-                    placeholder="e.g., 10"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="maxCoverage">Max Building Coverage (%)</Label>
-                  <Input
-                    id="maxCoverage"
-                    value={zoning.maxCoverage}
-                    onChange={(e) => setZoning(prev => ({ ...prev, maxCoverage: e.target.value }))}
-                    placeholder="e.g., 35"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="maxHeight">Max Building Height (ft)</Label>
-                  <Input
-                    id="maxHeight"
-                    value={zoning.maxHeight}
-                    onChange={(e) => setZoning(prev => ({ ...prev, maxHeight: e.target.value }))}
-                    placeholder="e.g., 35"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="utilities">Utility Requirements</Label>
-                <Textarea
-                  id="utilities"
-                  value={zoning.utilities.join(', ')}
-                  onChange={(e) => setZoning(prev => ({ ...prev, utilities: e.target.value.split(', ').filter(Boolean) }))}
-                  placeholder="e.g., Water, Sewer, Electric, Gas, Internet"
-                  rows={3}
-                />
-              </div>
-
-              <Button onClick={saveZoningRequirements} disabled={saving} className="w-full">
-                {saving ? 'Saving...' : 'Save Zoning Requirements'}
-              </Button>
-            </CardContent>
-          </Card>
+          <ZoningParametersForm 
+            projectId={project.id}
+            onSaved={(savedParameters) => {
+              console.log('Zoning parameters saved:', savedParameters);
+              // Optionally update local state or refetch data
+            }}
+          />
         </TabsContent>
 
         <TabsContent value="analysis">

@@ -49,19 +49,40 @@ export const CreateProjectDialog = ({ children, onProjectCreated }: CreateProjec
     setLoading(true);
 
     try {
-      const { error } = await supabase
+      const { data: projectData, error } = await supabase
         .from('projects')
         .insert([
           {
             name: formData.name.trim(),
             description: formData.description.trim() || null,
-            survey_file_url: formData.surveyFileUrl || null,
-            survey_file_name: formData.surveyFileName || null,
-            user_id: user.id
+            user_id: user.id,
+            status: 'draft'
           }
-        ]);
+        ])
+        .select()
+        .single();
 
       if (error) throw error;
+
+      // If file was uploaded, save it to project_files table
+      if (formData.surveyFileUrl && formData.surveyFileName && projectData) {
+        const { error: fileError } = await supabase
+          .from('project_files')
+          .insert([
+            {
+              project_id: projectData.id,
+              user_id: user.id,
+              file_name: formData.surveyFileName,
+              file_url: formData.surveyFileUrl,
+              file_type: 'survey',
+              is_primary: true
+            }
+          ]);
+
+        if (fileError) {
+          console.error('Error saving file:', fileError);
+        }
+      }
 
       toast({
         title: "Success",

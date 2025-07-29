@@ -12,6 +12,7 @@ import Projects from "./pages/Projects";
 import ProjectDetail from "./pages/ProjectDetail";
 import ProjectResults from "./pages/ProjectResults";
 import NotFound from "./pages/NotFound";
+import { ProtectedRoute } from "./components/ProtectedRoute";
 
 const queryClient = new QueryClient();
 
@@ -26,24 +27,32 @@ const App = () => (
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/dashboard" element={
-              <DashboardLayout>
-                <Dashboard />
-              </DashboardLayout>
+              <ProtectedRoute>
+                <DashboardLayout>
+                  <Dashboard />
+                </DashboardLayout>
+              </ProtectedRoute>
             } />
             <Route path="/projects" element={
-              <DashboardLayout>
-                <Projects />
-              </DashboardLayout>
+              <ProtectedRoute>
+                <DashboardLayout>
+                  <Projects />
+                </DashboardLayout>
+              </ProtectedRoute>
             } />
             <Route path="/projects/:id" element={
-              <DashboardLayout>
-                <ProjectDetail />
-              </DashboardLayout>
+              <ProtectedRoute>
+                <DashboardLayout>
+                  <ProjectDetail />
+                </DashboardLayout>
+              </ProtectedRoute>
             } />
             <Route path="/projects/:id/results" element={
-              <DashboardLayout>
-                <ProjectResults />
-              </DashboardLayout>
+              <ProtectedRoute>
+                <DashboardLayout>
+                  <ProjectResults />
+                </DashboardLayout>
+              </ProtectedRoute>
             } />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
