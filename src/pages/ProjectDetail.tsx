@@ -139,12 +139,42 @@ const ProjectDetail = () => {
     navigate(`/projects/${project.id}/results`);
   };
 
-  const handleFileUploaded = (fileUrl: string, fileName: string) => {
+  const handleFileUploaded = async (fileUrl: string, fileName: string) => {
+    // Update local state immediately for UI responsiveness
     setProject(prev => prev ? {
       ...prev,
       survey_file_url: fileUrl,
       survey_file_name: fileName
     } : null);
+
+    // Save to database
+    if (project && user) {
+      try {
+        const { error } = await supabase
+          .from('projects')
+          .update({
+            survey_file_url: fileUrl,
+            survey_file_name: fileName,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', project.id)
+          .eq('user_id', user.id);
+
+        if (error) throw error;
+
+        toast({
+          title: "Success",
+          description: "Survey file saved to project",
+        });
+      } catch (error) {
+        console.error('Error saving file to project:', error);
+        toast({
+          title: "Warning",
+          description: "File uploaded but failed to save to project. Please refresh and try again.",
+          variant: "destructive"
+        });
+      }
+    }
   };
 
   const handleAnalysisComplete = (analysis: any) => {
