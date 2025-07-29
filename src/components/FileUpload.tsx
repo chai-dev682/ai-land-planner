@@ -175,6 +175,10 @@ export const FileUpload = ({
     setAnalysisError(null);
   };
 
+  const replaceFile = () => {
+    removeFile();
+  };
+
   if (uploading || analyzing) {
     return (
       <div className="border-2 border-dashed border-muted rounded-lg p-8 text-center bg-muted/10">
@@ -232,9 +236,14 @@ export const FileUpload = ({
               <p className="font-medium">{uploadedFile.name}</p>
               <p className="text-sm text-muted-foreground">Upload complete</p>
             </div>
-            <Button variant="ghost" size="sm" onClick={removeFile}>
-              <X className="h-4 w-4" />
-            </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={replaceFile}>
+                Replace
+              </Button>
+              <Button variant="ghost" size="sm" onClick={removeFile}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
 
           {enableAIAnalysis && analysisResult && (
