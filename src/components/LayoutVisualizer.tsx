@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
 import { 
   Square, 
   Circle as CircleIcon, 
@@ -23,19 +24,67 @@ interface LayoutVisualizerProps {
   surveyImageUrl?: string;
   analysisData?: any;
   onLayoutUpdate?: (layoutData: any) => void;
+  projectId?: string;
+}
+
+interface ZoningParameters {
+  minimum_lot_size: number | null;
+  minimum_lot_width: number | null;
+  minimum_lot_depth: number | null;
+  front_setback: number | null;
+  rear_setback: number | null;
+  side_setback: number | null;
+  corner_side_setback: number | null;
+  road_width: number | null;
+  sidewalk_width: number | null;
+  utility_easement_width: number | null;
+  maximum_density: number | null;
+  minimum_open_space: number | null;
 }
 
 export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
   surveyImageUrl,
   analysisData,
-  onLayoutUpdate
+  onLayoutUpdate,
+  projectId
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [fabricCanvas, setFabricCanvas] = useState<FabricCanvas | null>(null);
   const [activeTool, setActiveTool] = useState<'select' | 'lot' | 'road' | 'utility' | 'boundary'>('select');
   const [activeLayer, setActiveLayer] = useState<'all' | 'lots' | 'roads' | 'utilities' | 'boundaries'>('all');
   const [isLoading, setIsLoading] = useState(false);
+  const [zoningParameters, setZoningParameters] = useState<ZoningParameters | null>(null);
   const { toast } = useToast();
+
+  // Fetch zoning parameters
+  useEffect(() => {
+    if (!projectId) return;
+
+    const fetchZoningParameters = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('zoning_parameters')
+          .select('*')
+          .eq('project_id', projectId)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (error) {
+          console.error('Error fetching zoning parameters:', error);
+          return;
+        }
+
+        if (data) {
+          setZoningParameters(data);
+        }
+      } catch (error) {
+        console.error('Error fetching zoning parameters:', error);
+      }
+    };
+
+    fetchZoningParameters();
+  }, [projectId]);
 
   // Initialize Fabric.js canvas
   useEffect(() => {
@@ -139,24 +188,49 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
   };
 
   const generateLots = (canvas: FabricCanvas, data: any) => {
-    const recommendations = data.zoningRecommendations;
-    const minLotSize = recommendations.minimumLotSize || 5000;
-    const lotWidth = Math.sqrt(minLotSize * 0.6); // Assuming 60% width ratio
-    const lotHeight = minLotSize / lotWidth;
+    // Use zoning parameters if available, otherwise fall back to analysis data
+    const minLotSize = zoningParameters?.minimum_lot_size || data.zoningRecommendations?.minimumLotSize || 5000;
+    const minLotWidth = zoningParameters?.minimum_lot_width || Math.sqrt(minLotSize * 0.6);
+    const minLotDepth = zoningParameters?.minimum_lot_depth || minLotSize / minLotWidth;
 
-    // Generate grid of lots
+    // Calculate lot dimensions ensuring minimum requirements
+    const lotWidth = Math.max(minLotWidth, Math.sqrt(minLotSize * 0.6));
+    const lotHeight = Math.max(minLotDepth, minLotSize / lotWidth);
+
+    // Calculate buildable area considering setbacks
+    const frontSetback = zoningParameters?.front_setback || 25;
+    const rearSetback = zoningParameters?.rear_setback || 20;
+    const sideSetback = zoningParameters?.side_setback || 10;
+
+    // Generate grid of lots with proper spacing for roads
+    const roadWidth = zoningParameters?.road_width || 30;
     const canvasWidth = canvas.width! * 0.8;
     const canvasHeight = canvas.height! * 0.8;
     const startX = canvas.width! * 0.1;
     const startY = canvas.height! * 0.1;
 
-    const lotsPerRow = Math.floor(canvasWidth / (lotWidth + 20));
-    const rowCount = Math.floor(canvasHeight / (lotHeight + 30));
+    const lotSpacingX = lotWidth + roadWidth;
+    const lotSpacingY = lotHeight + roadWidth;
+    
+    const lotsPerRow = Math.floor(canvasWidth / lotSpacingX);
+    const rowCount = Math.floor(canvasHeight / lotSpacingY);
 
+    // Exclude steep areas if slope data is available
+    const slopeThreshold = 15; // 15% slope threshold
+    
     for (let row = 0; row < rowCount; row++) {
       for (let col = 0; col < lotsPerRow; col++) {
-        const x = startX + col * (lotWidth + 20);
-        const y = startY + row * (lotHeight + 30);
+        const x = startX + col * lotSpacingX;
+        const y = startY + row * lotSpacingY;
+
+        // Skip lots in steep areas if slope data available
+        if (data.slopes?.steepAreas) {
+          const isInSteepArea = data.slopes.steepAreas.some((area: any) => {
+            return x >= area.x && x <= area.x + area.width &&
+                   y >= area.y && y <= area.y + area.height;
+          });
+          if (isInSteepArea) continue;
+        }
 
         const lot = new Rect({
           left: x,
@@ -168,10 +242,27 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
           strokeWidth: 2,
           selectable: true,
           customType: 'lot',
-          lotNumber: row * lotsPerRow + col + 1
+          lotNumber: row * lotsPerRow + col + 1,
+          lotSize: Math.round(lotWidth * lotHeight)
         });
 
         canvas.add(lot);
+
+        // Add setback lines for each lot
+        const setbackRect = new Rect({
+          left: x + sideSetback,
+          top: y + frontSetback,
+          width: lotWidth - 2 * sideSetback,
+          height: lotHeight - frontSetback - rearSetback,
+          fill: 'transparent',
+          stroke: '#f59e0b',
+          strokeWidth: 1,
+          strokeDashArray: [3, 3],
+          selectable: false,
+          customType: 'setback'
+        });
+
+        canvas.add(setbackRect);
       }
     }
   };
@@ -179,13 +270,17 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
   const generateRoads = (canvas: FabricCanvas, data: any) => {
     const canvasWidth = canvas.width!;
     const canvasHeight = canvas.height!;
-
-    // Main access road
+    
+    // Use zoning parameters for road width
+    const roadWidth = zoningParameters?.road_width || 30;
+    const sidewalkWidth = zoningParameters?.sidewalk_width || 6;
+    
+    // Main access road with proper width
     const mainRoad = new Rect({
       left: canvasWidth * 0.05,
       top: canvasHeight * 0.45,
       width: canvasWidth * 0.9,
-      height: 30,
+      height: roadWidth,
       fill: 'rgba(107, 114, 128, 0.8)',
       stroke: '#6b7280',
       strokeWidth: 1,
@@ -195,12 +290,51 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
 
     canvas.add(mainRoad);
 
-    // Internal roads
-    for (let i = 1; i < 4; i++) {
+    // Add sidewalks if specified
+    if (sidewalkWidth > 0) {
+      // Sidewalk on top of main road
+      const sidewalkTop = new Rect({
+        left: canvasWidth * 0.05,
+        top: canvasHeight * 0.45 - sidewalkWidth,
+        width: canvasWidth * 0.9,
+        height: sidewalkWidth,
+        fill: 'rgba(156, 163, 175, 0.6)',
+        stroke: '#9ca3af',
+        strokeWidth: 1,
+        selectable: true,
+        customType: 'sidewalk'
+      });
+
+      // Sidewalk on bottom of main road
+      const sidewalkBottom = new Rect({
+        left: canvasWidth * 0.05,
+        top: canvasHeight * 0.45 + roadWidth,
+        width: canvasWidth * 0.9,
+        height: sidewalkWidth,
+        fill: 'rgba(156, 163, 175, 0.6)',
+        stroke: '#9ca3af',
+        strokeWidth: 1,
+        selectable: true,
+        customType: 'sidewalk'
+      });
+
+      canvas.add(sidewalkTop, sidewalkBottom);
+    }
+
+    // Internal roads with proper spacing based on lot layout
+    const minLotSize = zoningParameters?.minimum_lot_size || 5000;
+    const minLotWidth = zoningParameters?.minimum_lot_width || Math.sqrt(minLotSize * 0.6);
+    const lotSpacingX = Math.max(minLotWidth, Math.sqrt(minLotSize * 0.6)) + roadWidth;
+    
+    const numInternalRoads = Math.floor((canvasWidth * 0.8) / lotSpacingX) - 1;
+    
+    for (let i = 1; i <= numInternalRoads; i++) {
+      const roadX = canvasWidth * 0.1 + i * lotSpacingX - roadWidth / 2;
+      
       const road = new Rect({
-        left: canvasWidth * (0.2 + i * 0.2),
+        left: roadX,
         top: canvasHeight * 0.1,
-        width: 20,
+        width: roadWidth,
         height: canvasHeight * 0.8,
         fill: 'rgba(107, 114, 128, 0.6)',
         stroke: '#6b7280',
@@ -216,17 +350,66 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
   const generateUtilities = (canvas: FabricCanvas, data: any) => {
     const canvasWidth = canvas.width!;
     const canvasHeight = canvas.height!;
+    
+    // Use zoning parameters for utility easement width
+    const easementWidth = zoningParameters?.utility_easement_width || 10;
+    const roadWidth = zoningParameters?.road_width || 30;
 
-    // Utility corridors along roads
-    const utilityLine = new Line([50, canvasHeight * 0.9, canvasWidth - 50, canvasHeight * 0.9], {
+    // Main utility corridor along the main road
+    const mainUtilityLine = new Line([50, canvasHeight * 0.45 + roadWidth + easementWidth/2, canvasWidth - 50, canvasHeight * 0.45 + roadWidth + easementWidth/2], {
       stroke: '#3b82f6',
-      strokeWidth: 3,
-      strokeDashArray: [10, 5],
+      strokeWidth: easementWidth,
+      strokeDashArray: [15, 10],
       selectable: true,
-      customType: 'utility'
+      customType: 'utility',
+      opacity: 0.7
     });
 
-    canvas.add(utilityLine);
+    canvas.add(mainUtilityLine);
+
+    // Utility lines along internal roads
+    const minLotSize = zoningParameters?.minimum_lot_size || 5000;
+    const minLotWidth = zoningParameters?.minimum_lot_width || Math.sqrt(minLotSize * 0.6);
+    const lotSpacingX = Math.max(minLotWidth, Math.sqrt(minLotSize * 0.6)) + roadWidth;
+    const numInternalRoads = Math.floor((canvasWidth * 0.8) / lotSpacingX) - 1;
+    
+    for (let i = 1; i <= numInternalRoads; i++) {
+      const roadX = canvasWidth * 0.1 + i * lotSpacingX;
+      
+      const utilityLine = new Line([roadX, canvasHeight * 0.1, roadX, canvasHeight * 0.9], {
+        stroke: '#3b82f6',
+        strokeWidth: easementWidth/2,
+        strokeDashArray: [10, 5],
+        selectable: true,
+        customType: 'utility',
+        opacity: 0.7
+      });
+
+      canvas.add(utilityLine);
+    }
+
+    // Add detention area if required
+    const detentionPercent = zoningParameters?.minimum_open_space || 0.1; // 10% default
+    if (detentionPercent > 0) {
+      const detentionArea = canvasWidth * canvasHeight * (detentionPercent / 100);
+      const detentionWidth = Math.sqrt(detentionArea);
+      const detentionHeight = detentionArea / detentionWidth;
+      
+      const detention = new Rect({
+        left: canvasWidth * 0.8,
+        top: canvasHeight * 0.1,
+        width: detentionWidth,
+        height: detentionHeight,
+        fill: 'rgba(59, 130, 246, 0.3)',
+        stroke: '#3b82f6',
+        strokeWidth: 2,
+        strokeDashArray: [8, 4],
+        selectable: true,
+        customType: 'detention'
+      });
+
+      canvas.add(detention);
+    }
   };
 
   const generateBoundaries = (canvas: FabricCanvas, data: any) => {
@@ -249,25 +432,26 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
 
     canvas.add(boundary);
 
-    // Setback lines
-    if (data.zoningRecommendations?.suggestedSetbacks) {
-      const setbacks = data.zoningRecommendations.suggestedSetbacks;
-      
-      const setbackBoundary = new Rect({
-        left: 20 + (setbacks.side || 10),
-        top: 20 + (setbacks.front || 25),
-        width: canvasWidth - 40 - 2 * (setbacks.side || 10),
-        height: canvasHeight - 40 - (setbacks.front || 25) - (setbacks.rear || 20),
-        fill: 'transparent',
-        stroke: '#f59e0b',
-        strokeWidth: 2,
-        strokeDashArray: [5, 5],
-        selectable: false,
-        customType: 'setback'
-      });
+    // Overall development setback lines using zoning parameters
+    const frontSetback = zoningParameters?.front_setback || data.zoningRecommendations?.suggestedSetbacks?.front || 25;
+    const rearSetback = zoningParameters?.rear_setback || data.zoningRecommendations?.suggestedSetbacks?.rear || 20;
+    const sideSetback = zoningParameters?.side_setback || data.zoningRecommendations?.suggestedSetbacks?.side || 10;
+    const cornerSideSetback = zoningParameters?.corner_side_setback || sideSetback;
+    
+    const developmentSetback = new Rect({
+      left: 20 + sideSetback,
+      top: 20 + frontSetback,
+      width: canvasWidth - 40 - sideSetback - cornerSideSetback,
+      height: canvasHeight - 40 - frontSetback - rearSetback,
+      fill: 'transparent',
+      stroke: '#f59e0b',
+      strokeWidth: 2,
+      strokeDashArray: [8, 6],
+      selectable: false,
+      customType: 'development-setback'
+    });
 
-      canvas.add(setbackBoundary);
-    }
+    canvas.add(developmentSetback);
   };
 
   // Tool handlers

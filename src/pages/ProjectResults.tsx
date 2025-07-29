@@ -142,6 +142,7 @@ const ProjectResults = () => {
                   <LayoutVisualizer
                     surveyImageUrl={project.survey_file_url || undefined}
                     analysisData={project.layout_data}
+                    projectId={project.id}
                     onLayoutUpdate={(layoutData) => {
                       console.log('Layout updated:', layoutData);
                       // Here you could save the updated layout back to the database
