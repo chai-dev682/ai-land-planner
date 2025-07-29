@@ -6,6 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { ArrowLeft, Download, Share, MapPin, Home, Calculator, Zap } from 'lucide-react';
+import { LayoutVisualizer } from '@/components/LayoutVisualizer';
+import { SVGLayoutOverlay } from '@/components/SVGLayoutOverlay';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 interface Project {
   id: string;
@@ -122,24 +125,39 @@ const ProjectResults = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <MapPin className="h-5 w-5" />
-                Optimized Layout
+                Interactive Layout Visualization
               </CardTitle>
+              <p className="text-sm text-muted-foreground">
+                AI-generated subdivision layout with interactive editing capabilities
+              </p>
             </CardHeader>
             <CardContent>
-              <div className="aspect-[4/3] bg-gradient-secondary rounded-lg flex items-center justify-center">
-                {/* Placeholder for map/layout visualization */}
-                <div className="text-center">
-                  <MapPin className="h-16 w-16 text-primary mx-auto mb-4" />
-                  <h3 className="text-xl font-semibold mb-2">Interactive Layout Map</h3>
-                  <p className="text-muted-foreground max-w-md">
-                    The optimized subdivision layout will be displayed here with interactive 
-                    features to explore lots, roads, and infrastructure.
-                  </p>
-                  <Button className="mt-4" variant="outline">
-                    View in Full Screen
-                  </Button>
-                </div>
-              </div>
+              <Tabs defaultValue="interactive" className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="interactive">Interactive Canvas</TabsTrigger>
+                  <TabsTrigger value="svg">SVG Overlay</TabsTrigger>
+                </TabsList>
+                
+                <TabsContent value="interactive" className="mt-4">
+                  <LayoutVisualizer
+                    surveyImageUrl={project.survey_file_url || undefined}
+                    analysisData={project.layout_data}
+                    onLayoutUpdate={(layoutData) => {
+                      console.log('Layout updated:', layoutData);
+                      // Here you could save the updated layout back to the database
+                    }}
+                  />
+                </TabsContent>
+                
+                <TabsContent value="svg" className="mt-4">
+                  <SVGLayoutOverlay
+                    surveyImageUrl={project.survey_file_url || undefined}
+                    analysisData={project.layout_data}
+                    width={1000}
+                    height={700}
+                  />
+                </TabsContent>
+              </Tabs>
             </CardContent>
           </Card>
 
