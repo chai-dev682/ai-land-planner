@@ -146,7 +146,7 @@ const Dashboard = () => {
                       )}
                     </div>
                   </div>
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" onClick={() => navigate(`/projects/${project.id}`)}>
                     Open
                   </Button>
                 </div>
