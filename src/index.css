@@ -9,106 +9,106 @@ All colors MUST be HSL.
 
 @layer base {
   :root {
-    /* Professional Real Estate Color Palette */
-    --background: 250 250 250; /* Warm white */
-    --foreground: 30 30 30; /* Dark charcoal */
+    /* Corporate Black & White with Blue Accents */
+    --background: 0 0% 100%; /* Pure white */
+    --foreground: 0 0% 7%; /* Deep black */
 
     --card: 0 0% 100%; /* Pure white */
-    --card-foreground: 210 15% 15%; /* Dark gray */
+    --card-foreground: 0 0% 10%; /* Dark charcoal */
 
     --popover: 0 0% 100%;
-    --popover-foreground: 210 15% 15%;
+    --popover-foreground: 0 0% 10%;
 
-    /* Primary: Professional teal/blue-green */
-    --primary: 185 65% 45%; /* Deep professional teal */
-    --primary-foreground: 0 0% 98%;
-    --primary-glow: 195 75% 55%; /* Lighter teal */
+    /* Primary: Professional blue */
+    --primary: 217 91% 50%; /* Corporate blue */
+    --primary-foreground: 0 0% 100%;
+    --primary-glow: 217 91% 60%; /* Lighter blue */
 
-    /* Secondary: Warm earth tones */
-    --secondary: 35 15% 92%; /* Warm beige */
-    --secondary-foreground: 60 50% 25%;
+    /* Secondary: Light grays */
+    --secondary: 0 0% 96%; /* Light gray */
+    --secondary-foreground: 0 0% 15%;
 
-    --muted: 220 15% 96%; /* Light gray */
-    --muted-foreground: 215 15% 50%;
+    --muted: 0 0% 96%; /* Light gray */
+    --muted-foreground: 0 0% 45%;
 
-    --accent: 210 20% 88%; /* Soft blue-gray accent */
-    --accent-foreground: 210 15% 15%;
+    --accent: 0 0% 94%; /* Subtle gray accent */
+    --accent-foreground: 0 0% 15%;
 
-    --destructive: 0 65% 55%; /* Professional red */
-    --destructive-foreground: 0 0% 98%;
+    --destructive: 0 84% 60%; /* Professional red */
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 220 15% 90%; /* Light border */
-    --input: 220 15% 96%; /* Input background */
-    --ring: 185 65% 45%; /* Focus ring matches primary */
+    --border: 0 0% 90%; /* Light border */
+    --input: 0 0% 98%; /* Input background */
+    --ring: 217 91% 50%; /* Focus ring matches primary */
 
     --radius: 0.5rem;
 
     /* Sidebar colors */
     --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 210 15% 30%;
-    --sidebar-primary: 185 65% 45%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 220 15% 94%;
-    --sidebar-accent-foreground: 210 15% 15%;
-    --sidebar-border: 220 15% 88%;
-    --sidebar-ring: 185 65% 45%;
+    --sidebar-foreground: 0 0% 20%;
+    --sidebar-primary: 217 91% 50%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 0 0% 94%;
+    --sidebar-accent-foreground: 0 0% 15%;
+    --sidebar-border: 0 0% 88%;
+    --sidebar-ring: 217 91% 50%;
 
-    /* Professional gradients */
-    --gradient-primary: linear-gradient(135deg, hsl(185, 65%, 45%), hsl(195, 75%, 55%));
-    --gradient-secondary: linear-gradient(135deg, hsl(35, 15%, 92%), hsl(40, 20%, 96%));
-    --gradient-hero: linear-gradient(135deg, hsl(185, 65%, 45%) 0%, hsl(195, 75%, 55%) 50%, hsl(205, 85%, 65%) 100%);
+    /* Corporate gradients */
+    --gradient-primary: linear-gradient(135deg, hsl(217, 91%, 50%), hsl(217, 91%, 60%));
+    --gradient-secondary: linear-gradient(135deg, hsl(0, 0%, 96%), hsl(0, 0%, 100%));
+    --gradient-hero: linear-gradient(135deg, hsl(0, 0%, 7%) 0%, hsl(0, 0%, 15%) 50%, hsl(217, 91%, 50%) 100%);
 
-    /* Professional shadows */
-    --shadow-glow: 0 0 30px hsl(195 75% 55% / 0.3);
+    /* Corporate shadows */
+    --shadow-glow: 0 0 30px hsl(217 91% 50% / 0.2);
 
     /* Animation timing */
     --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   .dark {
-    --background: 215 25% 8%; /* Dark navy */
-    --foreground: 210 15% 92%;
+    --background: 0 0% 7%; /* Dark corporate background */
+    --foreground: 0 0% 95%;
 
-    --card: 215 25% 10%;
-    --card-foreground: 210 15% 92%;
+    --card: 0 0% 10%;
+    --card-foreground: 0 0% 95%;
 
-    --popover: 215 25% 10%;
-    --popover-foreground: 210 15% 92%;
+    --popover: 0 0% 10%;
+    --popover-foreground: 0 0% 95%;
 
-    --primary: 195 75% 55%; /* Brighter teal for dark mode */
-    --primary-foreground: 215 25% 8%;
-    --primary-glow: 205 85% 65%;
+    --primary: 217 91% 60%; /* Brighter blue for dark mode */
+    --primary-foreground: 0 0% 7%;
+    --primary-glow: 217 91% 70%;
 
-    --secondary: 215 25% 15%;
-    --secondary-foreground: 210 15% 80%;
+    --secondary: 0 0% 15%;
+    --secondary-foreground: 0 0% 85%;
 
-    --muted: 215 25% 15%;
-    --muted-foreground: 215 15% 60%;
+    --muted: 0 0% 15%;
+    --muted-foreground: 0 0% 65%;
 
-    --accent: 215 25% 18%;
-    --accent-foreground: 210 15% 92%;
+    --accent: 0 0% 18%;
+    --accent-foreground: 0 0% 95%;
 
-    --destructive: 0 65% 55%;
-    --destructive-foreground: 210 15% 92%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 95%;
 
-    --border: 215 25% 20%;
-    --input: 215 25% 15%;
-    --ring: 195 75% 55%;
+    --border: 0 0% 20%;
+    --input: 0 0% 15%;
+    --ring: 217 91% 60%;
 
     /* Dark sidebar colors */
-    --sidebar-background: 215 25% 6%;
-    --sidebar-foreground: 210 15% 85%;
-    --sidebar-primary: 195 75% 55%;
-    --sidebar-primary-foreground: 215 25% 8%;
-    --sidebar-accent: 215 25% 12%;
-    --sidebar-accent-foreground: 210 15% 92%;
-    --sidebar-border: 215 25% 18%;
-    --sidebar-ring: 195 75% 55%;
+    --sidebar-background: 0 0% 5%;
+    --sidebar-foreground: 0 0% 90%;
+    --sidebar-primary: 217 91% 60%;
+    --sidebar-primary-foreground: 0 0% 7%;
+    --sidebar-accent: 0 0% 12%;
+    --sidebar-accent-foreground: 0 0% 95%;
+    --sidebar-border: 0 0% 18%;
+    --sidebar-ring: 217 91% 60%;
 
     /* Dark mode gradients */
-    --gradient-primary: linear-gradient(135deg, hsl(195, 75%, 55%), hsl(205, 85%, 65%));
-    --gradient-secondary: linear-gradient(135deg, hsl(215, 25%, 12%), hsl(220, 30%, 18%));
-    --gradient-hero: linear-gradient(135deg, hsl(195, 75%, 35%) 0%, hsl(205, 85%, 45%) 50%, hsl(215, 95%, 55%) 100%);
+    --gradient-primary: linear-gradient(135deg, hsl(217, 91%, 60%), hsl(217, 91%, 70%));
+    --gradient-secondary: linear-gradient(135deg, hsl(0, 0%, 12%), hsl(0, 0%, 18%));
+    --gradient-hero: linear-gradient(135deg, hsl(0, 0%, 7%) 0%, hsl(0, 0%, 15%) 50%, hsl(217, 91%, 60%) 100%);
   }
 }
 
@@ -143,7 +143,7 @@ All colors MUST be HSL.
     transition: var(--transition-smooth);
   }
   
-  /* Professional styling for real estate/planning */
+  /* Corporate styling */
   .professional-card {
     @apply bg-card border border-border/50 rounded-lg shadow-md hover:shadow-lg transition-smooth;
   }
@@ -153,6 +153,11 @@ All colors MUST be HSL.
   }
   
   .stat-card {
-    @apply professional-card p-6 text-center hover:scale-105 transition-smooth;
+    @apply professional-card p-6 text-center hover:scale-105 transition-smooth border-2 hover:border-primary/20;
+  }
+  
+  /* Corporate button enhancements */
+  .corporate-button {
+    @apply bg-primary text-primary-foreground hover:bg-primary/90 font-semibold tracking-wide;
   }
 }
