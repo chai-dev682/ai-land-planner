@@ -109,15 +109,24 @@ export const FileUpload = ({
         throw new Error(data.error);
       }
 
-      setAnalysisResult(data.analysis);
-      if (onAnalysisComplete) {
-        onAnalysisComplete(data.analysis);
-      }
+      if (data.analysis) {
+        setAnalysisResult(data.analysis);
+        if (onAnalysisComplete) {
+          onAnalysisComplete(data.analysis);
+        }
 
-      toast({
-        title: "AI Analysis Complete",
-        description: "Survey document has been analyzed and recommendations generated.",
-      });
+        toast({
+          title: "AI Analysis Complete",
+          description: "Survey document has been analyzed and recommendations generated.",
+        });
+      } else {
+        // AI analysis not available
+        toast({
+          title: "AI Analysis Unavailable",
+          description: data.message || "AI analysis is currently not available.",
+          variant: "destructive",
+        });
+      }
 
     } catch (error) {
       console.error('Analysis error:', error);
@@ -149,7 +158,13 @@ export const FileUpload = ({
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
-    accept: acceptedFileTypes.reduce((acc, type) => ({ ...acc, [type]: [] }), {}),
+    accept: {
+      'application/pdf': ['.pdf'],
+      'image/jpeg': ['.jpg', '.jpeg'],
+      'image/png': ['.png'],
+      'image/tiff': ['.tiff'],
+      'application/octet-stream': ['.dwg', '.dxf']
+    },
     maxFiles: 1,
     disabled: uploading || analyzing
   });

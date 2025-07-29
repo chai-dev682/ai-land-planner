@@ -24,7 +24,14 @@ serve(async (req) => {
     console.log('Starting analysis for project:', projectId, 'file:', fileUrl);
 
     if (!openAIApiKey) {
-      throw new Error('OpenAI API key not configured');
+      console.log('OpenAI API key not configured - skipping AI analysis');
+      return new Response(JSON.stringify({ 
+        success: true, 
+        analysis: null,
+        message: 'AI analysis is currently unavailable. Please configure OpenAI API key.' 
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     // Download the file to get base64 data
