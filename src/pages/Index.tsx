@@ -1,6 +1,7 @@
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Navigate } from 'react-router-dom';
+import { CreateProjectDialog } from '@/components/CreateProjectDialog';
 
 const Index = () => {
   const { user, signOut, loading } = useAuth();
@@ -42,9 +43,11 @@ const Index = () => {
           <p className="text-xl text-muted-foreground mb-8">
             Upload topographic surveys and generate conceptual subdivision layouts with advanced AI analysis.
           </p>
-          <Button size="lg" className="text-lg px-8 py-6">
-            Create New Project
-          </Button>
+          <CreateProjectDialog>
+            <Button size="lg" className="text-lg px-8 py-6">
+              Create New Project
+            </Button>
+          </CreateProjectDialog>
         </div>
       </main>
     </div>
