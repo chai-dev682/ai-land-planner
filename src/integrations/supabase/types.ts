@@ -30,14 +30,19 @@ export type Database = {
           layout_description: string | null
           layout_geometry: Json | null
           layout_name: string | null
+          layout_tier: string | null
           open_space_area: number | null
           optimization_parameters: Json | null
           parent_layout_id: string | null
+          payment_amount: number | null
+          payment_completed_at: string | null
+          payment_status: string | null
           pdf_export_url: string | null
           project_id: string
           rejection_reason: string | null
           road_area: number | null
           status: Database["public"]["Enums"]["layout_status"] | null
+          stripe_session_id: string | null
           svg_export_url: string | null
           total_area: number | null
           total_lots: number | null
@@ -61,14 +66,19 @@ export type Database = {
           layout_description?: string | null
           layout_geometry?: Json | null
           layout_name?: string | null
+          layout_tier?: string | null
           open_space_area?: number | null
           optimization_parameters?: Json | null
           parent_layout_id?: string | null
+          payment_amount?: number | null
+          payment_completed_at?: string | null
+          payment_status?: string | null
           pdf_export_url?: string | null
           project_id: string
           rejection_reason?: string | null
           road_area?: number | null
           status?: Database["public"]["Enums"]["layout_status"] | null
+          stripe_session_id?: string | null
           svg_export_url?: string | null
           total_area?: number | null
           total_lots?: number | null
@@ -92,14 +102,19 @@ export type Database = {
           layout_description?: string | null
           layout_geometry?: Json | null
           layout_name?: string | null
+          layout_tier?: string | null
           open_space_area?: number | null
           optimization_parameters?: Json | null
           parent_layout_id?: string | null
+          payment_amount?: number | null
+          payment_completed_at?: string | null
+          payment_status?: string | null
           pdf_export_url?: string | null
           project_id?: string
           rejection_reason?: string | null
           road_area?: number | null
           status?: Database["public"]["Enums"]["layout_status"] | null
+          stripe_session_id?: string | null
           svg_export_url?: string | null
           total_area?: number | null
           total_lots?: number | null
@@ -185,6 +200,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      pricing_tiers: {
+        Row: {
+          created_at: string
+          currency: string
+          description: string | null
+          display_name: string
+          features: Json | null
+          id: string
+          is_active: boolean
+          price_cents: number
+          tier_name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          currency?: string
+          description?: string | null
+          display_name: string
+          features?: Json | null
+          id?: string
+          is_active?: boolean
+          price_cents: number
+          tier_name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          description?: string | null
+          display_name?: string
+          features?: Json | null
+          id?: string
+          is_active?: boolean
+          price_cents?: number
+          tier_name?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       profiles: {
         Row: {
