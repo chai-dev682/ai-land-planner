@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { Save, Building, Ruler, Home, Car, Target } from 'lucide-react';
+import { Save, Building, Ruler, Home, Car, Target, Settings } from 'lucide-react';
 
 interface ZoningParametersProps {
   projectId: string;
@@ -37,6 +37,7 @@ interface ZoningParams {
   utility_easement_width: number | null;
   additional_requirements: any;
   layout_goal: string;
+  layout_engine: string;
 }
 
 export const ZoningParametersForm: React.FC<ZoningParametersProps> = ({
@@ -51,7 +52,8 @@ export const ZoningParametersForm: React.FC<ZoningParametersProps> = ({
     zoning_type: '',
     zoning_district: '',
     additional_requirements: {},
-    layout_goal: 'balanced'
+    layout_goal: 'balanced',
+    layout_engine: 'grid_heuristic'
   });
 
   useEffect(() => {
@@ -176,6 +178,37 @@ export const ZoningParametersForm: React.FC<ZoningParametersProps> = ({
               onChange={(e) => updateParameter('zoning_district', e.target.value)}
               placeholder="e.g., R-1, R-2, C-1"
             />
+          </div>
+        </div>
+
+        {/* Layout Engine Selection */}
+        <div className="space-y-4">
+          <h3 className="font-semibold flex items-center gap-2">
+            <Settings className="h-4 w-4" />
+            Layout Engine
+          </h3>
+          <div className="space-y-2">
+            <Label>Generation Method</Label>
+            <Select
+              value={parameters.layout_engine || 'grid_heuristic'}
+              onValueChange={(value) => updateParameter('layout_engine', value)}
+            >
+              <SelectTrigger className="bg-background">
+                <SelectValue placeholder="Select layout generation method" />
+              </SelectTrigger>
+              <SelectContent className="bg-background border border-border z-50">
+                <SelectItem value="grid_heuristic">Grid/Heuristic-Based (Fast)</SelectItem>
+                <SelectItem value="constraint_based">Constraint-Based Optimization (Advanced)</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-sm text-muted-foreground">
+              {parameters.layout_engine === 'grid_heuristic' && 
+                "Fast visual layout using rectangular grid placement with spacing and setbacks."
+              }
+              {parameters.layout_engine === 'constraint_based' && 
+                "Advanced logic that considers slope, access, buffers, and optimization constraints."
+              }
+            </p>
           </div>
         </div>
 

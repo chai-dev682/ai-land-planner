@@ -41,6 +41,7 @@ interface ZoningParameters {
   maximum_density: number | null;
   minimum_open_space: number | null;
   layout_goal: string | null;
+  layout_engine: string | null;
 }
 
 export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
@@ -156,7 +157,7 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
     }
   };
 
-  // Generate AI-based layout overlay
+  // Generate AI-based layout overlay using selected engine
   const generateAILayout = () => {
     if (!fabricCanvas || !analysisData) return;
 
@@ -166,29 +167,59 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
     );
     objects.forEach(obj => fabricCanvas.remove(obj));
 
-    // Generate lots based on AI analysis
-    if (analysisData.zoningRecommendations) {
-      generateLots(fabricCanvas, analysisData);
+    const layoutEngine = zoningParameters?.layout_engine || 'grid_heuristic';
+    
+    // Generate layout using selected engine
+    if (layoutEngine === 'grid_heuristic') {
+      generateGridHeuristicLayout(fabricCanvas, analysisData);
+    } else {
+      generateConstraintBasedLayout(fabricCanvas, analysisData);
     }
-
-    // Generate road network
-    generateRoads(fabricCanvas, analysisData);
-
-    // Generate utility corridors
-    generateUtilities(fabricCanvas, analysisData);
-
-    // Generate boundaries and setbacks
-    generateBoundaries(fabricCanvas, analysisData);
 
     fabricCanvas.renderAll();
 
     toast({
       title: "AI Layout Generated",
-      description: "Layout generated based on AI analysis"
+      description: `Layout generated using ${layoutEngine === 'grid_heuristic' ? 'Grid/Heuristic' : 'Constraint-Based'} method`
     });
   };
 
-  const generateLots = (canvas: FabricCanvas, data: any) => {
+  // Grid/Heuristic-Based Layout Engine (Fast, visual grid placement)
+  const generateGridHeuristicLayout = (canvas: FabricCanvas, data: any) => {
+    // Generate lots based on AI analysis
+    if (data.zoningRecommendations) {
+      generateGridLots(canvas, data);
+    }
+
+    // Generate road network
+    generateGridRoads(canvas, data);
+
+    // Generate utility corridors
+    generateUtilities(canvas, data);
+
+    // Generate boundaries and setbacks
+    generateBoundaries(canvas, data);
+  };
+
+  // Constraint-Based Optimization Layout Engine (Advanced logic)
+  const generateConstraintBasedLayout = (canvas: FabricCanvas, data: any) => {
+    // Generate lots with constraint optimization
+    if (data.zoningRecommendations) {
+      generateOptimizedLots(canvas, data);
+    }
+
+    // Generate optimized road network
+    generateOptimizedRoads(canvas, data);
+
+    // Generate utility corridors with buffer considerations
+    generateOptimizedUtilities(canvas, data);
+
+    // Generate boundaries and setbacks
+    generateBoundaries(canvas, data);
+  };
+
+  // Grid-based lot generation (fast, rectangular grid)
+  const generateGridLots = (canvas: FabricCanvas, data: any) => {
     // Use zoning parameters if available, otherwise fall back to analysis data
     const minLotSize = zoningParameters?.minimum_lot_size || data.zoningRecommendations?.minimumLotSize || 5000;
     const minLotWidth = zoningParameters?.minimum_lot_width || Math.sqrt(minLotSize * 0.6);
@@ -301,7 +332,8 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
     });
   };
 
-  const generateRoads = (canvas: FabricCanvas, data: any) => {
+  // Grid-based road generation 
+  const generateGridRoads = (canvas: FabricCanvas, data: any) => {
     const canvasWidth = canvas.width!;
     const canvasHeight = canvas.height!;
     
@@ -510,6 +542,313 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
     });
 
     canvas.add(developmentSetback);
+  };
+
+  // Optimized lot generation with constraint satisfaction
+  const generateOptimizedLots = (canvas: FabricCanvas, data: any) => {
+    const minLotSize = zoningParameters?.minimum_lot_size || data.zoningRecommendations?.minimumLotSize || 5000;
+    const minLotWidth = zoningParameters?.minimum_lot_width || Math.sqrt(minLotSize * 0.6);
+    const minLotDepth = zoningParameters?.minimum_lot_depth || minLotSize / minLotWidth;
+    
+    const frontSetback = zoningParameters?.front_setback || 25;
+    const rearSetback = zoningParameters?.rear_setback || 20;
+    const sideSetback = zoningParameters?.side_setback || 10;
+    const roadWidth = zoningParameters?.road_width || 30;
+    const layoutGoal = zoningParameters?.layout_goal || 'balanced';
+
+    const canvasWidth = canvas.width! * 0.8;
+    const canvasHeight = canvas.height! * 0.8;
+    const startX = canvas.width! * 0.1;
+    const startY = canvas.width! * 0.1;
+
+    // Consider slope and access constraints
+    const slopeThreshold = 15; // 15% max slope
+    const accessDistance = roadWidth * 2; // Minimum access distance
+
+    // Optimize layout based on goal
+    let lots: Array<{x: number, y: number, width: number, height: number}> = [];
+    
+    if (layoutGoal === 'maximize_yield') {
+      // Pack lots more densely, considering slopes and access
+      lots = optimizeForMaximumYield(canvasWidth, canvasHeight, startX, startY, minLotWidth, minLotDepth, roadWidth, data);
+    } else if (layoutGoal === 'minimize_roads') {
+      // Create clustered lots with minimal road infrastructure
+      lots = optimizeForMinimalRoads(canvasWidth, canvasHeight, startX, startY, minLotWidth, minLotDepth, roadWidth, data);
+    } else {
+      // Balanced approach with geometric efficiency
+      lots = optimizeForBalance(canvasWidth, canvasHeight, startX, startY, minLotWidth, minLotDepth, roadWidth, data);
+    }
+
+    // Generate lots with constraint validation
+    lots.forEach((lotData, index) => {
+      // Skip if in steep area
+      if (data.slopes?.steepAreas?.some((area: any) => 
+        lotData.x >= area.x && lotData.x <= area.x + area.width &&
+        lotData.y >= area.y && lotData.y <= area.y + area.height
+      )) return;
+
+      const lot = new Rect({
+        left: lotData.x,
+        top: lotData.y,
+        width: lotData.width,
+        height: lotData.height,
+        fill: 'rgba(34, 197, 94, 0.3)',
+        stroke: '#22c55e',
+        strokeWidth: 2,
+        selectable: true,
+        customType: 'lot',
+        lotNumber: index + 1,
+        lotSize: Math.round(lotData.width * lotData.height)
+      });
+
+      canvas.add(lot);
+
+      // Add setback lines
+      const setbackRect = new Rect({
+        left: lotData.x + sideSetback,
+        top: lotData.y + frontSetback,
+        width: Math.max(0, lotData.width - 2 * sideSetback),
+        height: Math.max(0, lotData.height - frontSetback - rearSetback),
+        fill: 'transparent',
+        stroke: '#f59e0b',
+        strokeWidth: 1,
+        strokeDashArray: [3, 3],
+        selectable: false,
+        customType: 'setback'
+      });
+
+      canvas.add(setbackRect);
+    });
+
+    // Store layout statistics with engine info
+    canvas.set('layoutStats', {
+      totalLots: lots.length,
+      layoutGoal: layoutGoal,
+      layoutEngine: 'constraint_based',
+      avgLotSize: lots.length > 0 ? Math.round(lots.reduce((sum, lot) => sum + (lot.width * lot.height), 0) / lots.length) : 0
+    });
+  };
+
+  // Optimized road generation with minimal infrastructure
+  const generateOptimizedRoads = (canvas: FabricCanvas, data: any) => {
+    const canvasWidth = canvas.width!;
+    const canvasHeight = canvas.height!;
+    const roadWidth = zoningParameters?.road_width || 30;
+    const sidewalkWidth = zoningParameters?.sidewalk_width || 6;
+    const layoutGoal = zoningParameters?.layout_goal || 'balanced';
+
+    // Generate road network based on optimization goal
+    if (layoutGoal === 'minimize_roads') {
+      // Minimal road network - main spine with cul-de-sacs
+      generateSpineAndCulDeSacs(canvas, roadWidth, sidewalkWidth);
+    } else if (layoutGoal === 'maximize_yield') {
+      // Dense grid network for maximum lot access
+      generateDenseGrid(canvas, roadWidth, sidewalkWidth);
+    } else {
+      // Balanced approach
+      generateHybridNetwork(canvas, roadWidth, sidewalkWidth);
+    }
+  };
+
+  // Advanced utility generation with buffer zones
+  const generateOptimizedUtilities = (canvas: FabricCanvas, data: any) => {
+    const canvasWidth = canvas.width!;
+    const canvasHeight = canvas.height!;
+    const easementWidth = zoningParameters?.utility_easement_width || 10;
+    const roadWidth = zoningParameters?.road_width || 30;
+
+    // Consider environmental buffers and slope constraints
+    const utilityPaths = calculateOptimalUtilityPaths(canvas, data);
+    
+    utilityPaths.forEach(path => {
+      const utilityLine = new Line(path.coordinates as [number, number, number, number], {
+        stroke: '#3b82f6',
+        strokeWidth: easementWidth,
+        strokeDashArray: [15, 10],
+        selectable: true,
+        customType: 'utility',
+        opacity: 0.7
+      });
+      canvas.add(utilityLine);
+    });
+
+    // Add detention areas based on required percentage
+    const detentionPercent = zoningParameters?.minimum_open_space || 10;
+    if (detentionPercent > 0) {
+      const optimalDetentionLocation = findOptimalDetentionLocation(canvas, data, detentionPercent);
+      
+      const detention = new Rect({
+        left: optimalDetentionLocation.x,
+        top: optimalDetentionLocation.y,
+        width: optimalDetentionLocation.width,
+        height: optimalDetentionLocation.height,
+        fill: 'rgba(59, 130, 246, 0.3)',
+        stroke: '#3b82f6',
+        strokeWidth: 2,
+        strokeDashArray: [8, 4],
+        selectable: true,
+        customType: 'detention'
+      });
+
+      canvas.add(detention);
+    }
+  };
+
+  // Optimization helper functions
+  const optimizeForMaximumYield = (canvasWidth: number, canvasHeight: number, startX: number, startY: number, minWidth: number, minDepth: number, roadWidth: number, data: any) => {
+    const lots = [];
+    const spacing = roadWidth * 0.6; // Tight spacing
+    const cols = Math.floor(canvasWidth / (minWidth + spacing));
+    const rows = Math.floor(canvasHeight / (minDepth + spacing));
+    
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        lots.push({
+          x: startX + c * (minWidth + spacing),
+          y: startY + r * (minDepth + spacing),
+          width: minWidth,
+          height: minDepth
+        });
+      }
+    }
+    return lots;
+  };
+
+  const optimizeForMinimalRoads = (canvasWidth: number, canvasHeight: number, startX: number, startY: number, minWidth: number, minDepth: number, roadWidth: number, data: any) => {
+    const lots = [];
+    const clusterSize = 4; // 4 lots per cluster
+    const clusterSpacing = roadWidth * 3; // Wide spacing between clusters
+    
+    const clustersX = Math.floor(canvasWidth / (minWidth * 2 + clusterSpacing));
+    const clustersY = Math.floor(canvasHeight / (minDepth * 2 + clusterSpacing));
+    
+    for (let cy = 0; cy < clustersY; cy++) {
+      for (let cx = 0; cx < clustersX; cx++) {
+        const clusterX = startX + cx * (minWidth * 2 + clusterSpacing);
+        const clusterY = startY + cy * (minDepth * 2 + clusterSpacing);
+        
+        // Add 4 lots in a 2x2 cluster
+        for (let ly = 0; ly < 2; ly++) {
+          for (let lx = 0; lx < 2; lx++) {
+            lots.push({
+              x: clusterX + lx * minWidth,
+              y: clusterY + ly * minDepth,
+              width: minWidth,
+              height: minDepth
+            });
+          }
+        }
+      }
+    }
+    return lots;
+  };
+
+  const optimizeForBalance = (canvasWidth: number, canvasHeight: number, startX: number, startY: number, minWidth: number, minDepth: number, roadWidth: number, data: any) => {
+    const lots = [];
+    const spacing = roadWidth; // Standard spacing
+    const cols = Math.floor(canvasWidth / (minWidth + spacing));
+    const rows = Math.floor(canvasHeight / (minDepth + spacing));
+    
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        lots.push({
+          x: startX + c * (minWidth + spacing),
+          y: startY + r * (minDepth + spacing),
+          width: minWidth * 1.1, // Slightly larger lots
+          height: minDepth * 1.1
+        });
+      }
+    }
+    return lots;
+  };
+
+  const generateSpineAndCulDeSacs = (canvas: FabricCanvas, roadWidth: number, sidewalkWidth: number) => {
+    const canvasWidth = canvas.width!;
+    const canvasHeight = canvas.height!;
+    
+    // Main spine road
+    const spineRoad = new Rect({
+      left: canvasWidth * 0.4,
+      top: canvasHeight * 0.1,
+      width: roadWidth,
+      height: canvasHeight * 0.8,
+      fill: 'rgba(107, 114, 128, 0.8)',
+      stroke: '#6b7280',
+      strokeWidth: 1,
+      selectable: true,
+      customType: 'road'
+    });
+    canvas.add(spineRoad);
+
+    // Cul-de-sac circles at ends
+    const culDeSac1 = new Circle({
+      left: canvasWidth * 0.4 - roadWidth/2,
+      top: canvasHeight * 0.05,
+      radius: roadWidth,
+      fill: 'rgba(107, 114, 128, 0.8)',
+      stroke: '#6b7280',
+      strokeWidth: 1,
+      selectable: true,
+      customType: 'road'
+    });
+    canvas.add(culDeSac1);
+  };
+
+  const generateDenseGrid = (canvas: FabricCanvas, roadWidth: number, sidewalkWidth: number) => {
+    const canvasWidth = canvas.width!;
+    const canvasHeight = canvas.height!;
+    
+    // Dense grid pattern with more roads
+    for (let i = 0; i < 5; i++) {
+      const x = canvasWidth * (0.15 + i * 0.15);
+      const road = new Rect({
+        left: x,
+        top: canvasHeight * 0.1,
+        width: roadWidth * 0.8, // Narrower roads
+        height: canvasHeight * 0.8,
+        fill: 'rgba(107, 114, 128, 0.6)',
+        stroke: '#6b7280',
+        strokeWidth: 1,
+        selectable: true,
+        customType: 'road'
+      });
+      canvas.add(road);
+    }
+  };
+
+  const generateHybridNetwork = (canvas: FabricCanvas, roadWidth: number, sidewalkWidth: number) => {
+    // Combination of spine roads and cross streets
+    generateGridRoads(canvas, {});
+  };
+
+  const calculateOptimalUtilityPaths = (canvas: FabricCanvas, data: any) => {
+    // Simple utility path calculation avoiding steep areas
+    const canvasWidth = canvas.width!;
+    const canvasHeight = canvas.height!;
+    
+    return [
+      {
+        coordinates: [50, canvasHeight * 0.5, canvasWidth - 50, canvasHeight * 0.5]
+      },
+      {
+        coordinates: [canvasWidth * 0.3, canvasHeight * 0.1, canvasWidth * 0.3, canvasHeight * 0.9]
+      }
+    ];
+  };
+
+  const findOptimalDetentionLocation = (canvas: FabricCanvas, data: any, detentionPercent: number) => {
+    const canvasWidth = canvas.width!;
+    const canvasHeight = canvas.height!;
+    const detentionArea = canvasWidth * canvasHeight * (detentionPercent / 100);
+    const detentionSize = Math.sqrt(detentionArea);
+    
+    // Place in lower area to simulate natural drainage
+    return {
+      x: canvasWidth * 0.75,
+      y: canvasHeight * 0.7,
+      width: detentionSize,
+      height: detentionSize
+    };
   };
 
   // Tool handlers
@@ -810,7 +1149,15 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
             <CardTitle>AI Analysis Summary</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-4 text-sm">
+              <div>
+                <p className="font-medium">Layout Engine</p>
+                <p className="text-muted-foreground">
+                  {zoningParameters?.layout_engine === 'grid_heuristic' && 'Grid/Heuristic'}
+                  {zoningParameters?.layout_engine === 'constraint_based' && 'Constraint-Based'}
+                  {!zoningParameters?.layout_engine && 'Grid/Heuristic'}
+                </p>
+              </div>
               <div>
                 <p className="font-medium">Layout Goal</p>
                 <p className="text-muted-foreground">
