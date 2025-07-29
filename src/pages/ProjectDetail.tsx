@@ -57,6 +57,7 @@ const ProjectDetail = () => {
     utilities: []
   });
   const [analysisResult, setAnalysisResult] = useState<any>(null);
+  const [showReplaceUpload, setShowReplaceUpload] = useState(false);
 
   const fetchProject = async () => {
     if (!id || !user) return;
@@ -175,6 +176,13 @@ const ProjectDetail = () => {
         });
       }
     }
+    
+    // Close the replace upload form after successful upload
+    setShowReplaceUpload(false);
+  };
+
+  const handleReplaceFile = () => {
+    setShowReplaceUpload(true);
   };
 
   const handleAnalysisComplete = (analysis: any) => {
@@ -309,11 +317,30 @@ const ProjectDetail = () => {
                           View File
                         </a>
                       </Button>
-                      <Button variant="outline" size="sm">
+                      <Button variant="outline" size="sm" onClick={handleReplaceFile}>
                         <Upload className="h-4 w-4 mr-2" />
                         Replace
                       </Button>
                     </div>
+                    
+                    {showReplaceUpload && (
+                      <div className="mt-4 p-4 border rounded-lg bg-muted/10">
+                        <div className="flex justify-between items-center mb-4">
+                          <h4 className="font-medium">Replace Survey File</h4>
+                          <Button variant="ghost" size="sm" onClick={() => setShowReplaceUpload(false)}>
+                            Cancel
+                          </Button>
+                        </div>
+                        <FileUpload 
+                          onFileUploaded={handleFileUploaded}
+                          onAnalysisComplete={handleAnalysisComplete}
+                          projectId={project.id}
+                          enableAIAnalysis={true}
+                          acceptedFileTypes={['.pdf', '.dwg', '.dxf', '.jpg', '.jpeg', '.png', '.tiff']}
+                          maxFileSize={50 * 1024 * 1024}
+                        />
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-4">
