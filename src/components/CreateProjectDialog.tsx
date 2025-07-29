@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { FileUpload } from './FileUpload';
 
 interface CreateProjectDialogProps {
   children: React.ReactNode;
@@ -18,10 +19,20 @@ export const CreateProjectDialog = ({ children, onProjectCreated }: CreateProjec
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
-    description: ''
+    description: '',
+    surveyFileUrl: '',
+    surveyFileName: ''
   });
   const { user } = useAuth();
   const { toast } = useToast();
+
+  const handleFileUploaded = (fileUrl: string, fileName: string) => {
+    setFormData(prev => ({
+      ...prev,
+      surveyFileUrl: fileUrl,
+      surveyFileName: fileName
+    }));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,6 +55,8 @@ export const CreateProjectDialog = ({ children, onProjectCreated }: CreateProjec
           {
             name: formData.name.trim(),
             description: formData.description.trim() || null,
+            survey_file_url: formData.surveyFileUrl || null,
+            survey_file_name: formData.surveyFileName || null,
             user_id: user.id
           }
         ]);
@@ -55,7 +68,7 @@ export const CreateProjectDialog = ({ children, onProjectCreated }: CreateProjec
         description: "Project created successfully!"
       });
 
-      setFormData({ name: '', description: '' });
+      setFormData({ name: '', description: '', surveyFileUrl: '', surveyFileName: '' });
       setOpen(false);
       onProjectCreated?.();
     } catch (error) {
@@ -75,7 +88,7 @@ export const CreateProjectDialog = ({ children, onProjectCreated }: CreateProjec
       <DialogTrigger asChild>
         {children}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create New Project</DialogTitle>
         </DialogHeader>
@@ -98,6 +111,14 @@ export const CreateProjectDialog = ({ children, onProjectCreated }: CreateProjec
               onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
               placeholder="Optional project description"
               rows={3}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Survey File (Optional)</Label>
+            <FileUpload 
+              onFileUploaded={handleFileUploaded}
+              acceptedFileTypes={['.pdf', '.dwg', '.dxf', '.jpg', '.jpeg', '.png', '.tiff']}
+              maxFileSize={50 * 1024 * 1024}
             />
           </div>
           <div className="flex justify-end gap-2">
