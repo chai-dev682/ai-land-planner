@@ -9,8 +9,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, Settings, MapPin, Calculator } from 'lucide-react';
+import { ArrowLeft, Settings, MapPin, Calculator, Brain, Upload } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { FileUpload } from '@/components/FileUpload';
 
 interface Project {
   id: string;
@@ -54,6 +55,7 @@ const ProjectDetail = () => {
     zoningType: '',
     utilities: []
   });
+  const [analysisResult, setAnalysisResult] = useState<any>(null);
 
   const fetchProject = async () => {
     if (!id || !user) return;
@@ -73,6 +75,12 @@ const ProjectDetail = () => {
       // Load existing zoning requirements if they exist
       if (data.zoning_requirements) {
         setZoning(data.zoning_requirements as unknown as ZoningRequirements);
+      }
+
+      // Load existing analysis result if available
+      if (data.layout_data && typeof data.layout_data === 'object' && 
+          'analysisSource' in data.layout_data && data.layout_data.analysisSource === 'ai_vision') {
+        setAnalysisResult(data.layout_data);
       }
     } catch (error) {
       console.error('Error fetching project:', error);
@@ -128,6 +136,37 @@ const ProjectDetail = () => {
 
     // Navigate to results page
     navigate(`/projects/${project.id}/results`);
+  };
+
+  const handleFileUploaded = (fileUrl: string, fileName: string) => {
+    setProject(prev => prev ? {
+      ...prev,
+      survey_file_url: fileUrl,
+      survey_file_name: fileName
+    } : null);
+  };
+
+  const handleAnalysisComplete = (analysis: any) => {
+    setAnalysisResult(analysis);
+    
+    // Auto-populate zoning fields based on AI analysis
+    if (analysis.zoningRecommendations) {
+      const recommendations = analysis.zoningRecommendations;
+      setZoning(prev => ({
+        ...prev,
+        minLotSize: recommendations.minimumLotSize?.toString() || prev.minLotSize,
+        setbackFront: recommendations.suggestedSetbacks?.front?.toString() || prev.setbackFront,
+        setbackRear: recommendations.suggestedSetbacks?.rear?.toString() || prev.setbackRear,
+        setbackSide: recommendations.suggestedSetbacks?.side?.toString() || prev.setbackSide,
+        maxCoverage: '35', // Default reasonable value
+        maxHeight: '35' // Default reasonable value
+      }));
+    }
+
+    toast({
+      title: "AI Analysis Complete",
+      description: "Zoning recommendations have been auto-populated based on the analysis.",
+    });
   };
 
   useEffect(() => {
@@ -204,17 +243,60 @@ const ProjectDetail = () => {
               </CardHeader>
               <CardContent>
                 {project.survey_file_name ? (
-                  <div className="space-y-2">
-                    <Label className="font-medium">Survey File</Label>
-                    <p className="text-sm text-muted-foreground">{project.survey_file_name}</p>
-                    <Button variant="outline" size="sm">
-                      View File
-                    </Button>
+                  <div className="space-y-4">
+                    <div>
+                      <Label className="font-medium">Survey File</Label>
+                      <p className="text-sm text-muted-foreground">{project.survey_file_name}</p>
+                    </div>
+                    
+                    {analysisResult && (
+                      <div className="p-4 border rounded-lg bg-primary/5 border-primary">
+                        <div className="flex items-center gap-2 mb-3">
+                          <Brain className="h-4 w-4 text-primary" />
+                          <span className="font-medium text-sm">AI Analysis Available</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div>
+                            <span className="font-medium">Buildable Area:</span>
+                            <span className="text-muted-foreground ml-1">
+                              {analysisResult.buildableArea?.totalAcres || 'N/A'} acres
+                            </span>
+                          </div>
+                          <div>
+                            <span className="font-medium">Avg Slope:</span>
+                            <span className="text-muted-foreground ml-1">
+                              {analysisResult.slopes?.averageSlope || 'N/A'}%
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="sm" asChild>
+                        <a href={project.survey_file_url} target="_blank" rel="noopener noreferrer">
+                          View File
+                        </a>
+                      </Button>
+                      <Button variant="outline" size="sm">
+                        <Upload className="h-4 w-4 mr-2" />
+                        Replace
+                      </Button>
+                    </div>
                   </div>
                 ) : (
-                  <div className="text-center py-8">
-                    <p className="text-muted-foreground mb-4">No survey file uploaded</p>
-                    <Button variant="outline">Upload Survey</Button>
+                  <div className="space-y-4">
+                    <div className="text-center py-4">
+                      <p className="text-muted-foreground mb-4">Upload a survey file to enable AI-powered analysis</p>
+                    </div>
+                    <FileUpload 
+                      onFileUploaded={handleFileUploaded}
+                      onAnalysisComplete={handleAnalysisComplete}
+                      projectId={project.id}
+                      enableAIAnalysis={true}
+                      acceptedFileTypes={['.pdf', '.dwg', '.dxf', '.jpg', '.jpeg', '.png', '.tiff']}
+                      maxFileSize={50 * 1024 * 1024}
+                    />
                   </div>
                 )}
               </CardContent>
