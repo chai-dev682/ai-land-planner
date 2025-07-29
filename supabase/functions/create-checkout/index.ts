@@ -36,7 +36,7 @@ serve(async (req) => {
     logStep("User authenticated", { userId: user.id, email: user.email });
 
     // Get request body
-    const { tier = 'basic', projectId } = await req.json();
+    const { tier = 'basic', projectId, promoCodeId } = await req.json();
     
     // Fetch pricing from database
     const { data: pricingData, error: pricingError } = await supabaseClient
@@ -67,7 +67,7 @@ serve(async (req) => {
     logStep("Customer lookup", { customerId });
 
     // Create checkout session
-    const session = await stripe.checkout.sessions.create({
+    const sessionConfig: any = {
       customer: customerId,
       customer_email: customerId ? undefined : user.email,
       line_items: [
@@ -88,7 +88,16 @@ serve(async (req) => {
         layout_tier: tier,
         user_id: user.id,
       },
-    });
+    };
+
+    // Apply promo code if provided
+    if (promoCodeId) {
+      sessionConfig.discounts = [{ promotion_code: promoCodeId }];
+      sessionConfig.metadata.promo_code_id = promoCodeId;
+      logStep("Applying promo code", { promoCodeId });
+    }
+
+    const session = await stripe.checkout.sessions.create(sessionConfig);
 
     logStep("Checkout session created", { sessionId: session.id, url: session.url });
 
