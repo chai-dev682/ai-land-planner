@@ -146,7 +146,15 @@ const Dashboard = () => {
                       )}
                     </div>
                   </div>
-                  <Button variant="outline" size="sm" onClick={() => navigate(`/projects/${project.id}`)}>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      console.log('Dashboard: Navigating to project:', project.id);
+                      navigate(`/projects/${project.id}`);
+                    }}
+                  >
                     Open
                   </Button>
                 </div>

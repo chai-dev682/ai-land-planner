@@ -185,7 +185,10 @@ const Projects = () => {
                 <Card key={project.id} className="professional-card hover:shadow-lg transition-shadow cursor-pointer">
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between">
-                      <div className="flex-1" onClick={() => navigate(`/projects/${project.id}`)}>
+                      <div className="flex-1" onClick={(e) => {
+                        console.log('Projects: Navigating to project:', project.id);
+                        navigate(`/projects/${project.id}`);
+                      }}>
                         <CardTitle className="text-lg line-clamp-1">{project.name}</CardTitle>
                         <div className="flex items-center gap-2 mt-2">
                           <Badge className={getStatusColor(project.status)}>
@@ -200,7 +203,10 @@ const Projects = () => {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => navigate(`/projects/${project.id}`)}>
+                          <DropdownMenuItem onClick={(e) => {
+                            console.log('Projects Dropdown: Navigating to project:', project.id);
+                            navigate(`/projects/${project.id}`);
+                          }}>
                             <Settings className="h-4 w-4 mr-2" />
                             Edit
                           </DropdownMenuItem>
@@ -217,7 +223,10 @@ const Projects = () => {
                   </CardHeader>
                   <CardContent 
                     className="pt-0 cursor-pointer" 
-                    onClick={() => navigate(`/projects/${project.id}`)}
+                    onClick={(e) => {
+                      console.log('Projects CardContent: Navigating to project:', project.id);
+                      navigate(`/projects/${project.id}`);
+                    }}
                   >
                     {project.description && (
                       <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
