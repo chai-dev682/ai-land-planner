@@ -14,7 +14,72 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      profiles: {
+        Row: {
+          company_name: string | null
+          created_at: string
+          full_name: string | null
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          company_name?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          company_name?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      projects: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          layout_data: Json | null
+          name: string
+          survey_file_name: string | null
+          survey_file_url: string | null
+          updated_at: string
+          user_id: string
+          zoning_requirements: Json | null
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          layout_data?: Json | null
+          name: string
+          survey_file_name?: string | null
+          survey_file_url?: string | null
+          updated_at?: string
+          user_id: string
+          zoning_requirements?: Json | null
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          layout_data?: Json | null
+          name?: string
+          survey_file_name?: string | null
+          survey_file_url?: string | null
+          updated_at?: string
+          user_id?: string
+          zoning_requirements?: Json | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
