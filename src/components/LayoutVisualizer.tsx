@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
+import { ConstraintBasedLayoutSolver, ConstraintConfig, UnbuildableZone, LayoutSolution } from '@/utils/constraintSolver';
 import { 
   Square, 
   Circle as CircleIcon, 
@@ -56,6 +57,7 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
   const [activeLayer, setActiveLayer] = useState<'all' | 'lots' | 'roads' | 'utilities' | 'boundaries'>('all');
   const [isLoading, setIsLoading] = useState(false);
   const [zoningParameters, setZoningParameters] = useState<ZoningParameters | null>(null);
+  const [constraintSolution, setConstraintSolution] = useState<LayoutSolution | null>(null);
   const { toast } = useToast();
 
   // Fetch zoning parameters
@@ -202,20 +204,195 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
   };
 
   // Constraint-Based Optimization Layout Engine (Advanced logic)
-  const generateConstraintBasedLayout = (canvas: FabricCanvas, data: any) => {
-    // Generate lots with constraint optimization
-    if (data.zoningRecommendations) {
-      generateOptimizedLots(canvas, data);
+  const generateConstraintBasedLayout = async (canvas: FabricCanvas, data: any) => {
+    if (!zoningParameters) {
+      toast({
+        title: "Warning",
+        description: "No zoning parameters found. Using default values.",
+        variant: "destructive"
+      });
+      return;
     }
 
-    // Generate optimized road network
-    generateOptimizedRoads(canvas, data);
+    // Extract unbuildable zones from analysis data
+    const unbuildableZones: UnbuildableZone[] = [];
+    
+    // Add steep slope areas
+    if (data.slopes?.steepAreas) {
+      data.slopes.steepAreas.forEach((area: any, index: number) => {
+        unbuildableZones.push({
+          x: area.x || 0,
+          y: area.y || 0,
+          width: area.width || 100,
+          height: area.height || 100,
+          type: 'steep_slope'
+        });
+      });
+    }
 
-    // Generate utility corridors with buffer considerations
-    generateOptimizedUtilities(canvas, data);
+    // Add buffer zones around water features, wetlands, etc.
+    if (data.environmental?.waterFeatures) {
+      data.environmental.waterFeatures.forEach((feature: any) => {
+        unbuildableZones.push({
+          x: feature.x - 50, // 50ft buffer
+          y: feature.y - 50,
+          width: feature.width + 100,
+          height: feature.height + 100,
+          type: 'buffer'
+        });
+      });
+    }
 
-    // Generate boundaries and setbacks
-    generateBoundaries(canvas, data);
+    // Configure constraint solver
+    const config: ConstraintConfig = {
+      canvasWidth: canvas.width!,
+      canvasHeight: canvas.height!,
+      minLotSize: zoningParameters.minimum_lot_size || 5000,
+      minLotWidth: zoningParameters.minimum_lot_width || 50,
+      minLotDepth: zoningParameters.minimum_lot_depth || 100,
+      frontSetback: zoningParameters.front_setback || 25,
+      rearSetback: zoningParameters.rear_setback || 20,
+      sideSetback: zoningParameters.side_setback || 10,
+      cornerSideSetback: zoningParameters.corner_side_setback || 15,
+      roadWidth: zoningParameters.road_width || 28,
+      sidewalkWidth: zoningParameters.sidewalk_width || 6,
+      utilityWidth: zoningParameters.utility_easement_width || 10,
+      maxSlope: 15, // 15% maximum slope
+      detentionPercent: zoningParameters.minimum_open_space || 10,
+      layoutGoal: (zoningParameters.layout_goal as 'maximize_yield' | 'minimize_roads' | 'balanced') || 'balanced'
+    };
+
+    console.log('Starting constraint-based layout with config:', config);
+
+    // Create and run constraint solver
+    const solver = new ConstraintBasedLayoutSolver(config, unbuildableZones);
+    const solution = solver.solve();
+    
+    setConstraintSolution(solution);
+
+    // Render the solution on canvas
+    renderConstraintSolution(canvas, solution, unbuildableZones);
+
+    toast({
+      title: "Constraint-Based Layout Complete",
+      description: `Generated ${solution.totalLots} lots with ${Math.round(solution.totalRoadLength)}ft of roads. Efficiency: ${solution.efficiency.toFixed(1)}%`,
+      variant: solution.feasible ? "default" : "destructive"
+    });
+  };
+
+  // Render constraint solver solution on canvas
+  const renderConstraintSolution = (canvas: FabricCanvas, solution: LayoutSolution, unbuildableZones: UnbuildableZone[]) => {
+    // Clear existing objects
+    const objects = canvas.getObjects().filter(obj => 
+      obj.get('customType') && obj.get('customType') !== 'survey'
+    );
+    objects.forEach(obj => canvas.remove(obj));
+
+    // Render roads
+    solution.roads.forEach(road => {
+      const roadRect = new Rect({
+        left: Math.min(road.x1, road.x2) - road.width/2,
+        top: Math.min(road.y1, road.y2) - road.width/2,
+        width: Math.abs(road.x2 - road.x1) + road.width,
+        height: Math.abs(road.y2 - road.y1) + road.width,
+        fill: road.type === 'main' ? 'rgba(75, 85, 99, 0.9)' : 'rgba(107, 114, 128, 0.8)',
+        stroke: '#4b5563',
+        strokeWidth: 1,
+        selectable: true,
+        customType: 'road',
+        roadData: road
+      });
+      canvas.add(roadRect);
+    });
+
+    // Render lots
+    solution.lots.forEach(lot => {
+      const lotRect = new Rect({
+        left: lot.x,
+        top: lot.y,
+        width: lot.width,
+        height: lot.height,
+        fill: lot.isValid ? 'rgba(34, 197, 94, 0.3)' : 'rgba(239, 68, 68, 0.3)',
+        stroke: lot.isValid ? '#22c55e' : '#ef4444',
+        strokeWidth: 2,
+        selectable: true,
+        customType: 'lot',
+        lotData: lot
+      });
+      canvas.add(lotRect);
+
+      // Add setback indicators
+      const frontSetback = zoningParameters?.front_setback;
+      const rearSetback = zoningParameters?.rear_setback;
+      const sideSetback = zoningParameters?.side_setback;
+      if (frontSetback && rearSetback && sideSetback) {
+        const setbackRect = new Rect({
+          left: lot.x + sideSetback,
+          top: lot.y + frontSetback,
+          width: Math.max(0, lot.width - 2 * sideSetback),
+          height: Math.max(0, lot.height - frontSetback - rearSetback),
+          fill: 'transparent',
+          stroke: '#f59e0b',
+          strokeWidth: 1,
+          strokeDashArray: [3, 3],
+          selectable: false,
+          customType: 'setback'
+        });
+        canvas.add(setbackRect);
+      }
+    });
+
+    // Render unbuildable zones
+    unbuildableZones.forEach(zone => {
+      const zoneRect = new Rect({
+        left: zone.x,
+        top: zone.y,
+        width: zone.width,
+        height: zone.height,
+        fill: 'rgba(239, 68, 68, 0.2)',
+        stroke: '#ef4444',
+        strokeWidth: 2,
+        strokeDashArray: [10, 5],
+        selectable: false,
+        customType: 'unbuildable'
+      });
+      canvas.add(zoneRect);
+    });
+
+    // Render detention area if present
+    if (solution.detentionArea > 0) {
+      const detentionSize = Math.sqrt(solution.detentionArea);
+      const detention = new Rect({
+        left: canvas.width! - detentionSize - 20,
+        top: canvas.height! - detentionSize - 20,
+        width: detentionSize,
+        height: detentionSize,
+        fill: 'rgba(59, 130, 246, 0.3)',
+        stroke: '#3b82f6',
+        strokeWidth: 2,
+        strokeDashArray: [8, 4],
+        selectable: true,
+        customType: 'detention'
+      });
+      canvas.add(detention);
+    }
+
+    // Add property boundary
+    const boundary = new Rect({
+      left: 10,
+      top: 10,
+      width: canvas.width! - 20,
+      height: canvas.height! - 20,
+      fill: 'transparent',
+      stroke: '#dc2626',
+      strokeWidth: 3,
+      strokeDashArray: [15, 10],
+      selectable: false,
+      customType: 'boundary'
+    });
+    canvas.add(boundary);
+
+    canvas.renderAll();
   };
 
   // Grid-based lot generation (fast, rectangular grid)
@@ -1168,20 +1345,28 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
                 </p>
               </div>
               <div>
-                <p className="font-medium">Buildable Area</p>
-                <p className="text-muted-foreground">{analysisData.buildableArea?.totalAcres || 'N/A'} acres</p>
+                <p className="font-medium">Total Lots</p>
+                <p className="text-muted-foreground">
+                  {constraintSolution ? constraintSolution.totalLots : 'N/A'}
+                </p>
               </div>
               <div>
-                <p className="font-medium">Recommended Density</p>
-                <p className="text-muted-foreground">{analysisData.zoningRecommendations?.maxDensity || 'N/A'} units/acre</p>
+                <p className="font-medium">Road Length</p>
+                <p className="text-muted-foreground">
+                  {constraintSolution ? `${Math.round(constraintSolution.totalRoadLength)}ft` : 'N/A'}
+                </p>
               </div>
               <div>
-                <p className="font-medium">Min Lot Size</p>
-                <p className="text-muted-foreground">{zoningParameters?.minimum_lot_size || analysisData.zoningRecommendations?.minimumLotSize || 'N/A'} sq ft</p>
+                <p className="font-medium">Efficiency</p>
+                <p className="text-muted-foreground">
+                  {constraintSolution ? `${constraintSolution.efficiency.toFixed(1)}%` : 'N/A'}
+                </p>
               </div>
               <div>
-                <p className="font-medium">Average Slope</p>
-                <p className="text-muted-foreground">{analysisData.slopes?.averageSlope || 'N/A'}%</p>
+                <p className="font-medium">Feasible</p>
+                <p className={`font-medium ${constraintSolution?.feasible ? 'text-green-600' : 'text-red-600'}`}>
+                  {constraintSolution ? (constraintSolution.feasible ? 'Yes' : 'No') : 'N/A'}
+                </p>
               </div>
             </div>
           </CardContent>
