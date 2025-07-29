@@ -40,6 +40,7 @@ interface ZoningParameters {
   utility_easement_width: number | null;
   maximum_density: number | null;
   minimum_open_space: number | null;
+  layout_goal: string | null;
 }
 
 export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
@@ -201,22 +202,47 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
     const frontSetback = zoningParameters?.front_setback || 25;
     const rearSetback = zoningParameters?.rear_setback || 20;
     const sideSetback = zoningParameters?.side_setback || 10;
-
-    // Generate grid of lots with proper spacing for roads
     const roadWidth = zoningParameters?.road_width || 30;
+
+    // Layout optimization based on goal
+    const layoutGoal = zoningParameters?.layout_goal || 'balanced';
+    let lotSpacingX: number, lotSpacingY: number, lotsPerRow: number, rowCount: number;
+
     const canvasWidth = canvas.width! * 0.8;
     const canvasHeight = canvas.height! * 0.8;
     const startX = canvas.width! * 0.1;
     const startY = canvas.height! * 0.1;
 
-    const lotSpacingX = lotWidth + roadWidth;
-    const lotSpacingY = lotHeight + roadWidth;
-    
-    const lotsPerRow = Math.floor(canvasWidth / lotSpacingX);
-    const rowCount = Math.floor(canvasHeight / lotSpacingY);
+    switch (layoutGoal) {
+      case 'maximize_yield':
+        // Minimize spacing, maximize lots
+        lotSpacingX = lotWidth + roadWidth * 0.8; // Narrower roads
+        lotSpacingY = lotHeight + roadWidth * 0.8;
+        lotsPerRow = Math.floor(canvasWidth / lotSpacingX);
+        rowCount = Math.floor(canvasHeight / lotSpacingY);
+        break;
+        
+      case 'minimize_roads':
+        // Create larger clusters with fewer connecting roads
+        lotSpacingX = lotWidth + roadWidth * 2; // Wider spacing for fewer roads
+        lotSpacingY = lotHeight + roadWidth * 2;
+        lotsPerRow = Math.min(Math.floor(canvasWidth / lotSpacingX), 6); // Limit to 6 per row for compactness
+        rowCount = Math.min(Math.floor(canvasHeight / lotSpacingY), 6);
+        break;
+        
+      case 'balanced':
+      default:
+        // Standard spacing
+        lotSpacingX = lotWidth + roadWidth;
+        lotSpacingY = lotHeight + roadWidth;
+        lotsPerRow = Math.floor(canvasWidth / lotSpacingX);
+        rowCount = Math.floor(canvasHeight / lotSpacingY);
+        break;
+    }
 
     // Exclude steep areas if slope data is available
     const slopeThreshold = 15; // 15% slope threshold
+    let lotCount = 0;
     
     for (let row = 0; row < rowCount; row++) {
       for (let col = 0; col < lotsPerRow; col++) {
@@ -242,18 +268,19 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
           strokeWidth: 2,
           selectable: true,
           customType: 'lot',
-          lotNumber: row * lotsPerRow + col + 1,
+          lotNumber: lotCount + 1,
           lotSize: Math.round(lotWidth * lotHeight)
         });
 
         canvas.add(lot);
+        lotCount++;
 
         // Add setback lines for each lot
         const setbackRect = new Rect({
           left: x + sideSetback,
           top: y + frontSetback,
-          width: lotWidth - 2 * sideSetback,
-          height: lotHeight - frontSetback - rearSetback,
+          width: Math.max(0, lotWidth - 2 * sideSetback),
+          height: Math.max(0, lotHeight - frontSetback - rearSetback),
           fill: 'transparent',
           stroke: '#f59e0b',
           strokeWidth: 1,
@@ -265,6 +292,13 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
         canvas.add(setbackRect);
       }
     }
+
+    // Store layout statistics for display
+    canvas.set('layoutStats', {
+      totalLots: lotCount,
+      layoutGoal: layoutGoal,
+      avgLotSize: Math.round(lotWidth * lotHeight)
+    });
   };
 
   const generateRoads = (canvas: FabricCanvas, data: any) => {
@@ -274,6 +308,36 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
     // Use zoning parameters for road width
     const roadWidth = zoningParameters?.road_width || 30;
     const sidewalkWidth = zoningParameters?.sidewalk_width || 6;
+    const layoutGoal = zoningParameters?.layout_goal || 'balanced';
+
+    // Adjust road network based on layout goal
+    let numInternalRoads: number;
+    let roadSpacing: number;
+
+    const minLotSize = zoningParameters?.minimum_lot_size || 5000;
+    const minLotWidth = zoningParameters?.minimum_lot_width || Math.sqrt(minLotSize * 0.6);
+    const lotWidth = Math.max(minLotWidth, Math.sqrt(minLotSize * 0.6));
+
+    switch (layoutGoal) {
+      case 'maximize_yield':
+        // More roads for better lot access
+        roadSpacing = lotWidth + roadWidth * 0.8;
+        numInternalRoads = Math.floor((canvasWidth * 0.8) / roadSpacing) - 1;
+        break;
+        
+      case 'minimize_roads':
+        // Fewer roads, larger spacing
+        roadSpacing = (lotWidth + roadWidth) * 2;
+        numInternalRoads = Math.max(1, Math.floor((canvasWidth * 0.8) / roadSpacing) - 1);
+        break;
+        
+      case 'balanced':
+      default:
+        // Standard road spacing
+        roadSpacing = lotWidth + roadWidth;
+        numInternalRoads = Math.floor((canvasWidth * 0.8) / roadSpacing) - 1;
+        break;
+    }
     
     // Main access road with proper width
     const mainRoad = new Rect({
@@ -321,15 +385,9 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
       canvas.add(sidewalkTop, sidewalkBottom);
     }
 
-    // Internal roads with proper spacing based on lot layout
-    const minLotSize = zoningParameters?.minimum_lot_size || 5000;
-    const minLotWidth = zoningParameters?.minimum_lot_width || Math.sqrt(minLotSize * 0.6);
-    const lotSpacingX = Math.max(minLotWidth, Math.sqrt(minLotSize * 0.6)) + roadWidth;
-    
-    const numInternalRoads = Math.floor((canvasWidth * 0.8) / lotSpacingX) - 1;
-    
+    // Internal roads with optimized spacing
     for (let i = 1; i <= numInternalRoads; i++) {
-      const roadX = canvasWidth * 0.1 + i * lotSpacingX - roadWidth / 2;
+      const roadX = canvasWidth * 0.1 + i * roadSpacing - roadWidth / 2;
       
       const road = new Rect({
         left: roadX,
@@ -752,7 +810,16 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
             <CardTitle>AI Analysis Summary</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
+              <div>
+                <p className="font-medium">Layout Goal</p>
+                <p className="text-muted-foreground">
+                  {zoningParameters?.layout_goal === 'maximize_yield' && 'Maximize Yield'}
+                  {zoningParameters?.layout_goal === 'minimize_roads' && 'Minimize Roads'}
+                  {zoningParameters?.layout_goal === 'balanced' && 'Balanced Layout'}
+                  {!zoningParameters?.layout_goal && 'Balanced Layout'}
+                </p>
+              </div>
               <div>
                 <p className="font-medium">Buildable Area</p>
                 <p className="text-muted-foreground">{analysisData.buildableArea?.totalAcres || 'N/A'} acres</p>
@@ -763,7 +830,7 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
               </div>
               <div>
                 <p className="font-medium">Min Lot Size</p>
-                <p className="text-muted-foreground">{analysisData.zoningRecommendations?.minimumLotSize || 'N/A'} sq ft</p>
+                <p className="text-muted-foreground">{zoningParameters?.minimum_lot_size || analysisData.zoningRecommendations?.minimumLotSize || 'N/A'} sq ft</p>
               </div>
               <div>
                 <p className="font-medium">Average Slope</p>

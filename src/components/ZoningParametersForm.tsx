@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { Save, Building, Ruler, Home, Car } from 'lucide-react';
+import { Save, Building, Ruler, Home, Car, Target } from 'lucide-react';
 
 interface ZoningParametersProps {
   projectId: string;
@@ -36,6 +36,7 @@ interface ZoningParams {
   sidewalk_width: number | null;
   utility_easement_width: number | null;
   additional_requirements: any;
+  layout_goal: string;
 }
 
 export const ZoningParametersForm: React.FC<ZoningParametersProps> = ({
@@ -49,7 +50,8 @@ export const ZoningParametersForm: React.FC<ZoningParametersProps> = ({
   const [parameters, setParameters] = useState<Partial<ZoningParams>>({
     zoning_type: '',
     zoning_district: '',
-    additional_requirements: {}
+    additional_requirements: {},
+    layout_goal: 'balanced'
   });
 
   useEffect(() => {
@@ -174,6 +176,41 @@ export const ZoningParametersForm: React.FC<ZoningParametersProps> = ({
               onChange={(e) => updateParameter('zoning_district', e.target.value)}
               placeholder="e.g., R-1, R-2, C-1"
             />
+          </div>
+        </div>
+
+        {/* Layout Goal */}
+        <div className="space-y-4">
+          <h3 className="font-semibold flex items-center gap-2">
+            <Target className="h-4 w-4" />
+            Layout Goal
+          </h3>
+          <div className="space-y-2">
+            <Label>Optimization Strategy</Label>
+            <Select
+              value={parameters.layout_goal || 'balanced'}
+              onValueChange={(value) => updateParameter('layout_goal', value)}
+            >
+              <SelectTrigger className="bg-background">
+                <SelectValue placeholder="Select layout optimization goal" />
+              </SelectTrigger>
+              <SelectContent className="bg-background border border-border z-50">
+                <SelectItem value="maximize_yield">Maximize Lot Yield</SelectItem>
+                <SelectItem value="minimize_roads">Minimize Road Length</SelectItem>
+                <SelectItem value="balanced">Balanced Layout</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-sm text-muted-foreground">
+              {parameters.layout_goal === 'maximize_yield' && 
+                "Prioritize creating the highest number of legal lots that meet zoning requirements."
+              }
+              {parameters.layout_goal === 'minimize_roads' && 
+                "Generate a compact layout with the fewest road segments possible."
+              }
+              {parameters.layout_goal === 'balanced' && 
+                "Strike a middle ground between lot yield and infrastructure costs."
+              }
+            </p>
           </div>
         </div>
 

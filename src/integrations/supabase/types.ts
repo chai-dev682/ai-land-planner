@@ -354,6 +354,7 @@ export type Database = {
           front_setback: number | null
           id: string
           is_approved: boolean | null
+          layout_goal: string | null
           maximum_building_height: number | null
           maximum_density: number | null
           maximum_lot_coverage: number | null
@@ -385,6 +386,7 @@ export type Database = {
           front_setback?: number | null
           id?: string
           is_approved?: boolean | null
+          layout_goal?: string | null
           maximum_building_height?: number | null
           maximum_density?: number | null
           maximum_lot_coverage?: number | null
@@ -416,6 +418,7 @@ export type Database = {
           front_setback?: number | null
           id?: string
           is_approved?: boolean | null
+          layout_goal?: string | null
           maximum_building_height?: number | null
           maximum_density?: number | null
           maximum_lot_coverage?: number | null
