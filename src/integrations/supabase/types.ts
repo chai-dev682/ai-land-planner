@@ -14,6 +14,178 @@ export type Database = {
   }
   public: {
     Tables: {
+      generated_layouts: {
+        Row: {
+          analysis_data: Json | null
+          approved_at: string | null
+          approved_by: string | null
+          average_lot_size: number | null
+          buildable_area: number | null
+          cad_file_url: string | null
+          created_at: string | null
+          density: number | null
+          efficiency_score: number | null
+          id: string
+          is_approved: boolean | null
+          layout_description: string | null
+          layout_geometry: Json | null
+          layout_name: string | null
+          open_space_area: number | null
+          optimization_parameters: Json | null
+          parent_layout_id: string | null
+          pdf_export_url: string | null
+          project_id: string
+          rejection_reason: string | null
+          road_area: number | null
+          status: Database["public"]["Enums"]["layout_status"] | null
+          svg_export_url: string | null
+          total_area: number | null
+          total_lots: number | null
+          updated_at: string | null
+          user_id: string
+          version: number | null
+          zoning_parameters_id: string | null
+        }
+        Insert: {
+          analysis_data?: Json | null
+          approved_at?: string | null
+          approved_by?: string | null
+          average_lot_size?: number | null
+          buildable_area?: number | null
+          cad_file_url?: string | null
+          created_at?: string | null
+          density?: number | null
+          efficiency_score?: number | null
+          id?: string
+          is_approved?: boolean | null
+          layout_description?: string | null
+          layout_geometry?: Json | null
+          layout_name?: string | null
+          open_space_area?: number | null
+          optimization_parameters?: Json | null
+          parent_layout_id?: string | null
+          pdf_export_url?: string | null
+          project_id: string
+          rejection_reason?: string | null
+          road_area?: number | null
+          status?: Database["public"]["Enums"]["layout_status"] | null
+          svg_export_url?: string | null
+          total_area?: number | null
+          total_lots?: number | null
+          updated_at?: string | null
+          user_id: string
+          version?: number | null
+          zoning_parameters_id?: string | null
+        }
+        Update: {
+          analysis_data?: Json | null
+          approved_at?: string | null
+          approved_by?: string | null
+          average_lot_size?: number | null
+          buildable_area?: number | null
+          cad_file_url?: string | null
+          created_at?: string | null
+          density?: number | null
+          efficiency_score?: number | null
+          id?: string
+          is_approved?: boolean | null
+          layout_description?: string | null
+          layout_geometry?: Json | null
+          layout_name?: string | null
+          open_space_area?: number | null
+          optimization_parameters?: Json | null
+          parent_layout_id?: string | null
+          pdf_export_url?: string | null
+          project_id?: string
+          rejection_reason?: string | null
+          road_area?: number | null
+          status?: Database["public"]["Enums"]["layout_status"] | null
+          svg_export_url?: string | null
+          total_area?: number | null
+          total_lots?: number | null
+          updated_at?: string | null
+          user_id?: string
+          version?: number | null
+          zoning_parameters_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "generated_layouts_parent_layout_id_fkey"
+            columns: ["parent_layout_id"]
+            isOneToOne: false
+            referencedRelation: "generated_layouts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "generated_layouts_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "generated_layouts_zoning_parameters_id_fkey"
+            columns: ["zoning_parameters_id"]
+            isOneToOne: false
+            referencedRelation: "zoning_parameters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      layout_comments: {
+        Row: {
+          content: string
+          created_at: string | null
+          id: string
+          is_resolved: boolean | null
+          layout_id: string
+          parent_comment_id: string | null
+          position_x: number | null
+          position_y: number | null
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string | null
+          id?: string
+          is_resolved?: boolean | null
+          layout_id: string
+          parent_comment_id?: string | null
+          position_x?: number | null
+          position_y?: number | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string | null
+          id?: string
+          is_resolved?: boolean | null
+          layout_id?: string
+          parent_comment_id?: string | null
+          position_x?: number | null
+          position_y?: number | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "layout_comments_layout_id_fkey"
+            columns: ["layout_id"]
+            isOneToOne: false
+            referencedRelation: "generated_layouts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "layout_comments_parent_comment_id_fkey"
+            columns: ["parent_comment_id"]
+            isOneToOne: false
+            referencedRelation: "layout_comments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           company_name: string | null
@@ -41,13 +213,72 @@ export type Database = {
         }
         Relationships: []
       }
+      project_files: {
+        Row: {
+          created_at: string | null
+          description: string | null
+          file_name: string
+          file_size: number | null
+          file_type: Database["public"]["Enums"]["file_type"]
+          file_url: string
+          id: string
+          is_primary: boolean | null
+          metadata: Json | null
+          mime_type: string | null
+          project_id: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          description?: string | null
+          file_name: string
+          file_size?: number | null
+          file_type: Database["public"]["Enums"]["file_type"]
+          file_url: string
+          id?: string
+          is_primary?: boolean | null
+          metadata?: Json | null
+          mime_type?: string | null
+          project_id: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          description?: string | null
+          file_name?: string
+          file_size?: number | null
+          file_type?: Database["public"]["Enums"]["file_type"]
+          file_url?: string
+          id?: string
+          is_primary?: boolean | null
+          metadata?: Json | null
+          mime_type?: string | null
+          project_id?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_files_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       projects: {
         Row: {
+          assigned_planner_id: string | null
+          client_id: string | null
           created_at: string
           description: string | null
           id: string
           layout_data: Json | null
           name: string
+          status: Database["public"]["Enums"]["project_status"] | null
           survey_file_name: string | null
           survey_file_url: string | null
           updated_at: string
@@ -55,11 +286,14 @@ export type Database = {
           zoning_requirements: Json | null
         }
         Insert: {
+          assigned_planner_id?: string | null
+          client_id?: string | null
           created_at?: string
           description?: string | null
           id?: string
           layout_data?: Json | null
           name: string
+          status?: Database["public"]["Enums"]["project_status"] | null
           survey_file_name?: string | null
           survey_file_url?: string | null
           updated_at?: string
@@ -67,11 +301,14 @@ export type Database = {
           zoning_requirements?: Json | null
         }
         Update: {
+          assigned_planner_id?: string | null
+          client_id?: string | null
           created_at?: string
           description?: string | null
           id?: string
           layout_data?: Json | null
           name?: string
+          status?: Database["public"]["Enums"]["project_status"] | null
           survey_file_name?: string | null
           survey_file_url?: string | null
           updated_at?: string
@@ -80,15 +317,160 @@ export type Database = {
         }
         Relationships: []
       }
+      user_roles: {
+        Row: {
+          assigned_at: string | null
+          assigned_by: string | null
+          created_at: string | null
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          assigned_at?: string | null
+          assigned_by?: string | null
+          created_at?: string | null
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          assigned_at?: string | null
+          assigned_by?: string | null
+          created_at?: string | null
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      zoning_parameters: {
+        Row: {
+          additional_requirements: Json | null
+          approved_at: string | null
+          approved_by: string | null
+          corner_side_setback: number | null
+          created_at: string | null
+          front_setback: number | null
+          id: string
+          is_approved: boolean | null
+          maximum_building_height: number | null
+          maximum_density: number | null
+          maximum_lot_coverage: number | null
+          maximum_stories: number | null
+          minimum_floor_area: number | null
+          minimum_lot_depth: number | null
+          minimum_lot_size: number | null
+          minimum_lot_width: number | null
+          minimum_open_space: number | null
+          parking_spaces_per_unit: number | null
+          project_id: string
+          rear_setback: number | null
+          road_width: number | null
+          side_setback: number | null
+          sidewalk_width: number | null
+          updated_at: string | null
+          user_id: string
+          utility_easement_width: number | null
+          version: number | null
+          zoning_district: string | null
+          zoning_type: string | null
+        }
+        Insert: {
+          additional_requirements?: Json | null
+          approved_at?: string | null
+          approved_by?: string | null
+          corner_side_setback?: number | null
+          created_at?: string | null
+          front_setback?: number | null
+          id?: string
+          is_approved?: boolean | null
+          maximum_building_height?: number | null
+          maximum_density?: number | null
+          maximum_lot_coverage?: number | null
+          maximum_stories?: number | null
+          minimum_floor_area?: number | null
+          minimum_lot_depth?: number | null
+          minimum_lot_size?: number | null
+          minimum_lot_width?: number | null
+          minimum_open_space?: number | null
+          parking_spaces_per_unit?: number | null
+          project_id: string
+          rear_setback?: number | null
+          road_width?: number | null
+          side_setback?: number | null
+          sidewalk_width?: number | null
+          updated_at?: string | null
+          user_id: string
+          utility_easement_width?: number | null
+          version?: number | null
+          zoning_district?: string | null
+          zoning_type?: string | null
+        }
+        Update: {
+          additional_requirements?: Json | null
+          approved_at?: string | null
+          approved_by?: string | null
+          corner_side_setback?: number | null
+          created_at?: string | null
+          front_setback?: number | null
+          id?: string
+          is_approved?: boolean | null
+          maximum_building_height?: number | null
+          maximum_density?: number | null
+          maximum_lot_coverage?: number | null
+          maximum_stories?: number | null
+          minimum_floor_area?: number | null
+          minimum_lot_depth?: number | null
+          minimum_lot_size?: number | null
+          minimum_lot_width?: number | null
+          minimum_open_space?: number | null
+          parking_spaces_per_unit?: number | null
+          project_id?: string
+          rear_setback?: number | null
+          road_width?: number | null
+          side_setback?: number | null
+          sidewalk_width?: number | null
+          updated_at?: string | null
+          user_id?: string
+          utility_easement_width?: number | null
+          version?: number | null
+          zoning_district?: string | null
+          zoning_type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "zoning_parameters_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _user_id: string
+          _role: Database["public"]["Enums"]["app_role"]
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "planner" | "client" | "viewer"
+      file_type: "survey" | "drawing" | "photo" | "document" | "cad"
+      layout_status: "generated" | "modified" | "approved" | "rejected"
+      project_status:
+        | "draft"
+        | "in_progress"
+        | "under_review"
+        | "approved"
+        | "completed"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -215,6 +597,17 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "planner", "client", "viewer"],
+      file_type: ["survey", "drawing", "photo", "document", "cad"],
+      layout_status: ["generated", "modified", "approved", "rejected"],
+      project_status: [
+        "draft",
+        "in_progress",
+        "under_review",
+        "approved",
+        "completed",
+      ],
+    },
   },
 } as const
