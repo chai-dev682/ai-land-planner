@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { ConstraintBasedLayoutSolver, ConstraintConfig, UnbuildableZone, LayoutSolution } from '@/utils/constraintSolver';
+import { generateConstraintLayout } from '@/utils/generateConstraintLayout';
+import type { LayoutSolution } from '@/types/layoutSolver';
 import { 
   Square, 
   Circle as CircleIcon, 
@@ -214,74 +215,68 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
       return;
     }
 
-    // Extract unbuildable zones from analysis data
-    const unbuildableZones: UnbuildableZone[] = [];
-    
-    // Add steep slope areas
-    if (data.slopes?.steepAreas) {
-      data.slopes.steepAreas.forEach((area: any, index: number) => {
-        unbuildableZones.push({
-          x: area.x || 0,
-          y: area.y || 0,
-          width: area.width || 100,
-          height: area.height || 100,
-          type: 'steep_slope'
-        });
+    try {
+      // Extract slope zones from analysis data
+      const slopeZones = data.slopes?.steepAreas?.map((area: any) => ({
+        x: area.x || 0,
+        y: area.y || 0,
+        width: area.width || 100,
+        height: area.height || 100,
+        slope: area.slope || 20
+      })) || [];
+
+      // Extract buffer zones from environmental features
+      const bufferZones = data.environmental?.waterFeatures?.map((feature: any) => ({
+        x: feature.x - 50,
+        y: feature.y - 50,
+        width: feature.width + 100,
+        height: feature.height + 100,
+        type: 'water_buffer'
+      })) || [];
+
+      // Generate layout using the new modular system
+      const solution = await generateConstraintLayout(
+        {
+          lot_width: zoningParameters.minimum_lot_width || 50,
+          lot_depth: zoningParameters.minimum_lot_depth || 100,
+          front_setback: zoningParameters.front_setback || 25,
+          side_setback: zoningParameters.side_setback || 10,
+          rear_setback: zoningParameters.rear_setback || 20,
+          road_width: zoningParameters.road_width || 28,
+          layout_engine: 'constraint_based'
+        },
+        canvas.width!,
+        canvas.height!,
+        slopeZones,
+        bufferZones,
+        15, // maxSlope
+        zoningParameters.minimum_open_space || 10, // detentionPercent
+        (zoningParameters.layout_goal as 'maximize_yield' | 'minimize_roads' | 'balanced') || 'balanced'
+      );
+      
+      setConstraintSolution(solution);
+
+      // Render the solution on canvas
+      renderConstraintSolution(canvas, solution);
+
+      toast({
+        title: "Constraint-Based Layout Complete",
+        description: `Generated ${solution.totalLots} lots with ${Math.round(solution.totalRoadLength)}ft of roads. Efficiency: ${solution.efficiency.toFixed(1)}%`,
+        variant: solution.feasible ? "default" : "destructive"
+      });
+
+    } catch (error) {
+      console.error('Error generating constraint-based layout:', error);
+      toast({
+        title: "Layout Generation Failed",
+        description: "Failed to generate constraint-based layout",
+        variant: "destructive"
       });
     }
-
-    // Add buffer zones around water features, wetlands, etc.
-    if (data.environmental?.waterFeatures) {
-      data.environmental.waterFeatures.forEach((feature: any) => {
-        unbuildableZones.push({
-          x: feature.x - 50, // 50ft buffer
-          y: feature.y - 50,
-          width: feature.width + 100,
-          height: feature.height + 100,
-          type: 'buffer'
-        });
-      });
-    }
-
-    // Configure constraint solver
-    const config: ConstraintConfig = {
-      canvasWidth: canvas.width!,
-      canvasHeight: canvas.height!,
-      minLotSize: zoningParameters.minimum_lot_size || 5000,
-      minLotWidth: zoningParameters.minimum_lot_width || 50,
-      minLotDepth: zoningParameters.minimum_lot_depth || 100,
-      frontSetback: zoningParameters.front_setback || 25,
-      rearSetback: zoningParameters.rear_setback || 20,
-      sideSetback: zoningParameters.side_setback || 10,
-      cornerSideSetback: zoningParameters.corner_side_setback || 15,
-      roadWidth: zoningParameters.road_width || 28,
-      sidewalkWidth: zoningParameters.sidewalk_width || 6,
-      utilityWidth: zoningParameters.utility_easement_width || 10,
-      maxSlope: 15, // 15% maximum slope
-      detentionPercent: zoningParameters.minimum_open_space || 10,
-      layoutGoal: (zoningParameters.layout_goal as 'maximize_yield' | 'minimize_roads' | 'balanced') || 'balanced'
-    };
-
-    console.log('Starting constraint-based layout with config:', config);
-
-    // Create and run constraint solver
-    const solver = new ConstraintBasedLayoutSolver(config, unbuildableZones);
-    const solution = solver.solve();
-    
-    setConstraintSolution(solution);
-
-    // Render the solution on canvas
-    renderConstraintSolution(canvas, solution, unbuildableZones);
-
-    toast({
-      title: "Constraint-Based Layout Complete",
-      description: `Generated ${solution.totalLots} lots with ${Math.round(solution.totalRoadLength)}ft of roads. Efficiency: ${solution.efficiency.toFixed(1)}%`,
-      variant: solution.feasible ? "default" : "destructive"
-    });
   };
 
   // Render constraint solver solution on canvas
-  const renderConstraintSolution = (canvas: FabricCanvas, solution: LayoutSolution, unbuildableZones: UnbuildableZone[]) => {
+  const renderConstraintSolution = (canvas: FabricCanvas, solution: LayoutSolution) => {
     // Clear existing objects
     const objects = canvas.getObjects().filter(obj => 
       obj.get('customType') && obj.get('customType') !== 'survey'
@@ -342,22 +337,7 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
       }
     });
 
-    // Render unbuildable zones
-    unbuildableZones.forEach(zone => {
-      const zoneRect = new Rect({
-        left: zone.x,
-        top: zone.y,
-        width: zone.width,
-        height: zone.height,
-        fill: 'rgba(239, 68, 68, 0.2)',
-        stroke: '#ef4444',
-        strokeWidth: 2,
-        strokeDashArray: [10, 5],
-        selectable: false,
-        customType: 'unbuildable'
-      });
-      canvas.add(zoneRect);
-    });
+    // Note: Unbuildable zones are now handled internally by the solver
 
     // Render detention area if present
     if (solution.detentionArea > 0) {
