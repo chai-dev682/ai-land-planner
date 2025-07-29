@@ -24,6 +24,7 @@ export type Database = {
           cad_file_url: string | null
           created_at: string | null
           density: number | null
+          discount_amount: number | null
           efficiency_score: number | null
           id: string
           is_approved: boolean | null
@@ -33,12 +34,15 @@ export type Database = {
           layout_tier: string | null
           open_space_area: number | null
           optimization_parameters: Json | null
+          original_amount: number | null
           parent_layout_id: string | null
           payment_amount: number | null
           payment_completed_at: string | null
           payment_status: string | null
           pdf_export_url: string | null
           project_id: string
+          promo_code_applied: string | null
+          promo_code_id: string | null
           rejection_reason: string | null
           road_area: number | null
           status: Database["public"]["Enums"]["layout_status"] | null
@@ -60,6 +64,7 @@ export type Database = {
           cad_file_url?: string | null
           created_at?: string | null
           density?: number | null
+          discount_amount?: number | null
           efficiency_score?: number | null
           id?: string
           is_approved?: boolean | null
@@ -69,12 +74,15 @@ export type Database = {
           layout_tier?: string | null
           open_space_area?: number | null
           optimization_parameters?: Json | null
+          original_amount?: number | null
           parent_layout_id?: string | null
           payment_amount?: number | null
           payment_completed_at?: string | null
           payment_status?: string | null
           pdf_export_url?: string | null
           project_id: string
+          promo_code_applied?: string | null
+          promo_code_id?: string | null
           rejection_reason?: string | null
           road_area?: number | null
           status?: Database["public"]["Enums"]["layout_status"] | null
@@ -96,6 +104,7 @@ export type Database = {
           cad_file_url?: string | null
           created_at?: string | null
           density?: number | null
+          discount_amount?: number | null
           efficiency_score?: number | null
           id?: string
           is_approved?: boolean | null
@@ -105,12 +114,15 @@ export type Database = {
           layout_tier?: string | null
           open_space_area?: number | null
           optimization_parameters?: Json | null
+          original_amount?: number | null
           parent_layout_id?: string | null
           payment_amount?: number | null
           payment_completed_at?: string | null
           payment_status?: string | null
           pdf_export_url?: string | null
           project_id?: string
+          promo_code_applied?: string | null
+          promo_code_id?: string | null
           rejection_reason?: string | null
           road_area?: number | null
           status?: Database["public"]["Enums"]["layout_status"] | null
