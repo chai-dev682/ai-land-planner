@@ -324,8 +324,88 @@ export const SVGLayoutOverlay: React.FC<SVGLayoutOverlayProps> = ({
                 </g>
               ))}
 
-              {/* Lots */}
-              {showLots && lots.map((lot) => (
+              {/* Render actual generated roads */}
+              {showRoads && analysisData?.layoutSolution?.roads && analysisData.layoutSolution.roads.map((road: any, index: number) => {
+                if (road.isDeadEnd && road.width > 30) {
+                  // Render cul-de-sac as circle
+                  return (
+                    <g key={`generated-road-${index}`}>
+                      <circle
+                        cx={road.x1}
+                        cy={road.y1}
+                        r={road.width / 2}
+                        fill="rgba(100, 100, 100, 0.8)"
+                        stroke="#666"
+                        strokeWidth="2"
+                      />
+                      <text
+                        x={road.x1}
+                        y={road.y1}
+                        textAnchor="middle"
+                        fontSize="8"
+                        fill="white"
+                        fontWeight="bold"
+                      >
+                        CUL-DE-SAC
+                      </text>
+                    </g>
+                  );
+                } else {
+                  // Render regular road as line
+                  return (
+                    <line
+                      key={`generated-road-${index}`}
+                      x1={road.x1}
+                      y1={road.y1}
+                      x2={road.x2}
+                      y2={road.y2}
+                      stroke="#666"
+                      strokeWidth={road.width}
+                      strokeLinecap="round"
+                    />
+                  );
+                }
+              })}
+
+              {/* Render actual generated lots */}
+              {showLots && analysisData?.layoutSolution?.lots && analysisData.layoutSolution.lots.map((lot: any, index: number) => (
+                <g key={`generated-lot-${index}`}>
+                  <rect
+                    x={lot.x}
+                    y={lot.y}
+                    width={lot.width}
+                    height={lot.height}
+                    fill={lot.orientation === 'pie' ? 'rgba(147, 197, 114, 0.4)' : 'rgba(74, 144, 226, 0.3)'}
+                    fillOpacity={lotOpacity}
+                    stroke={lot.orientation === 'pie' ? '#93c572' : '#4a90e2'}
+                    strokeWidth="1"
+                  />
+                  <text
+                    x={lot.x + lot.width / 2}
+                    y={lot.y + lot.height / 2}
+                    textAnchor="middle"
+                    fontSize="10"
+                    fill="#333"
+                    dy="0.3em"
+                    fontWeight="bold"
+                  >
+                    {index + 1}
+                  </text>
+                  <text
+                    x={lot.x + lot.width / 2}
+                    y={lot.y + lot.height / 2 + 12}
+                    textAnchor="middle"
+                    fontSize="8"
+                    fill="#666"
+                    dy="0.3em"
+                  >
+                    {Math.round(lot.area).toLocaleString()} SF
+                  </text>
+                </g>
+              ))}
+
+              {/* Fallback: Render generated lots if no layout solution */}
+              {showLots && !analysisData?.layoutSolution?.lots && lots.map((lot) => (
                 <g key={lot.id}>
                   <rect
                     x={lot.x}
@@ -376,35 +456,59 @@ export const SVGLayoutOverlay: React.FC<SVGLayoutOverlayProps> = ({
       </Card>
 
       {/* Statistics */}
-      {lots.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Layout Statistics</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-              <div>
-                <p className="font-medium">Total Lots</p>
-                <p className="text-2xl font-bold text-primary">{lots.length}</p>
-              </div>
-              <div>
-                <p className="font-medium">Roads</p>
-                <p className="text-2xl font-bold text-primary">{roads.length}</p>
-              </div>
-              <div>
-                <p className="font-medium">Utility Lines</p>
-                <p className="text-2xl font-bold text-primary">{utilities.length}</p>
-              </div>
-              <div>
-                <p className="font-medium">Density</p>
-                <p className="text-2xl font-bold text-primary">
-                  {Math.round(lots.length / (analysisData?.buildableArea?.totalAcres || 1))} /acre
-                </p>
+      <Card>
+        <CardHeader>
+          <CardTitle>Generated Layout Statistics</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+            <div>
+              <p className="font-medium">Total Lots</p>
+              <p className="text-2xl font-bold text-primary">
+                {analysisData?.layoutSolution?.lots?.length || lots.length || 0}
+              </p>
+            </div>
+            <div>
+              <p className="font-medium">Roads & Cul-de-sacs</p>
+              <p className="text-2xl font-bold text-primary">
+                {analysisData?.layoutSolution?.roads?.length || roads.length || 0}
+              </p>
+            </div>
+            <div>
+              <p className="font-medium">Road Length</p>
+              <p className="text-2xl font-bold text-primary">
+                {Math.round(analysisData?.layoutSolution?.totalRoadLength || 0)} ft
+              </p>
+            </div>
+            <div>
+              <p className="font-medium">Efficiency</p>
+              <p className="text-2xl font-bold text-primary">
+                {Math.round((analysisData?.layoutSolution?.efficiency || 0) * 100)}%
+              </p>
+            </div>
+          </div>
+          
+          {analysisData?.layoutSolution?.lots && (
+            <div className="mt-4 pt-4 border-t">
+              <h4 className="font-semibold mb-2">Lot Distribution</h4>
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <p className="text-muted-foreground">Standard Lots</p>
+                  <p className="font-medium">
+                    {analysisData.layoutSolution.lots.filter((lot: any) => lot.orientation !== 'pie').length}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Pie Lots (Cul-de-sac)</p>
+                  <p className="font-medium">
+                    {analysisData.layoutSolution.lots.filter((lot: any) => lot.orientation === 'pie').length}
+                  </p>
+                </div>
               </div>
             </div>
-          </CardContent>
-        </Card>
-      )}
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 };

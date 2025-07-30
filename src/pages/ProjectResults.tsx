@@ -41,21 +41,51 @@ const ProjectResults = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
-  // Calculate layout stats from actual analysis data or use defaults
+  // Calculate layout stats from the new enhanced analysis data
   const getLayoutStats = (): LayoutStats => {
     if (project?.layout_data) {
       const analysis = project.layout_data;
+      const layoutStats = analysis.layoutStatistics;
+      const layoutSolution = analysis.layoutSolution;
+      
+      // Use new layout statistics if available
+      if (layoutStats) {
+        return {
+          totalLots: layoutStats.totalLots || 0,
+          totalArea: analysis.buildableArea?.totalAcres || 0,
+          averageLotSize: layoutStats.averageLotSize || 0,
+          openSpace: Math.round((layoutStats.openSpace || 0) / 43560 * 100) / 100, // Convert to acres
+          roadLength: layoutStats.totalRoadLength || 0,
+          efficiency: layoutStats.efficiency || 0
+        };
+      }
+      
+      // Fallback to layout solution data
+      if (layoutSolution) {
+        return {
+          totalLots: layoutSolution.totalLots || 0,
+          totalArea: analysis.buildableArea?.totalAcres || 0,
+          averageLotSize: layoutSolution.totalLots > 0 ? 
+            Math.round(layoutSolution.buildableAreaUsed / layoutSolution.totalLots) : 0,
+          openSpace: Math.round((analysis.buildableArea?.totalAcres || 0) - 
+            (layoutSolution.buildableAreaUsed || 0) / 43560 * 100) / 100,
+          roadLength: Math.round(layoutSolution.totalRoadLength || 0),
+          efficiency: Math.round((layoutSolution.efficiency || 0) * 100)
+        };
+      }
+      
+      // Legacy fallback
       return {
         totalLots: analysis.zoningRecommendations?.maxDensity || 0,
         totalArea: analysis.buildableArea?.totalAcres || 0,
         averageLotSize: analysis.zoningRecommendations?.minimumLotSize || 0,
         openSpace: analysis.buffers?.waterBuffers || 0,
-        roadLength: 0, // This would come from the layout solver
-        efficiency: 0 // This would be calculated from the layout
+        roadLength: 0,
+        efficiency: 0
       };
     }
     
-    // Fallback to mock data if no analysis available
+    // No data available
     return {
       totalLots: 0,
       totalArea: 0,
