@@ -158,6 +158,12 @@ const ProjectDetail = () => {
       zoningType: zoning.zoningType 
     });
     
+    // Prevent multiple simultaneous analysis requests
+    if (generating) {
+      console.log('Analysis already in progress, ignoring duplicate request');
+      return;
+    }
+    
     if (!project) {
       toast({
         title: "Error",
@@ -203,11 +209,13 @@ const ProjectDetail = () => {
       if (data.success) {
         toast({
           title: "Analysis Complete",
-          description: "Survey analyzed successfully. Generating layout...",
+          description: "Survey analyzed successfully. Navigating to results...",
         });
 
-        // Navigate to results page after analysis
-        navigate(`/projects/${project.id}/results`);
+        // Small delay to ensure state is stable before navigation
+        setTimeout(() => {
+          navigate(`/projects/${project.id}/results`);
+        }, 500);
       } else {
         throw new Error(data.error || 'Analysis failed');
       }
