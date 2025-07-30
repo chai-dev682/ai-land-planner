@@ -5,7 +5,7 @@ import {
   LayoutSolution,
   LotResult,
   RoadResult
-} from '../types/layoutSolver';
+} from '../../types/layoutSolver';
 
 export class ConstraintBasedSolver extends LayoutSolver {
   
@@ -42,10 +42,15 @@ export class ConstraintBasedSolver extends LayoutSolver {
             height: minLotDepth,
             area: minLotWidth * minLotDepth,
             frontage: minLotWidth,
-            orientation: 'north',
-            hasRoadAccess: true,
-            meetsSetbacks: true,
-            meetsAreaRequirement: true
+            orientation: 'horizontal',
+            accessRoadId: 'main-road',
+            isValid: true,
+            constraints: {
+              sizeCompliant: true,
+              setbackCompliant: true,
+              accessCompliant: true,
+              slopeCompliant: true
+            }
           });
         }
       }
@@ -53,7 +58,6 @@ export class ConstraintBasedSolver extends LayoutSolver {
       // Generate roads
       roads.push({
         id: 'main-road',
-        name: 'Main Street',
         type: 'main',
         x1: 0,
         y1: canvasHeight / 2,
@@ -61,7 +65,8 @@ export class ConstraintBasedSolver extends LayoutSolver {
         y2: canvasHeight / 2,
         width: roadWidth,
         length: canvasWidth,
-        connectedLots: []
+        connectedLots: [],
+        isDeadEnd: false
       });
       
       const solvingTime = Date.now() - startTime;
