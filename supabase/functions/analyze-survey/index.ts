@@ -524,14 +524,26 @@ Focus on extracting dimensions in feet, lot size requirements, and identifying a
     // Extract JSON from the response
     let analysisData;
     try {
-      const jsonMatch = analysisContent.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        analysisData = JSON.parse(jsonMatch[0]);
+      // Handle both plain JSON and markdown code blocks
+      let jsonText = analysisContent;
+      
+      // Remove markdown code block formatting if present
+      const codeBlockMatch = analysisContent.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
+      if (codeBlockMatch) {
+        jsonText = codeBlockMatch[1];
       } else {
-        throw new Error('No JSON found in response');
+        // Fallback to original regex for plain JSON
+        const jsonMatch = analysisContent.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          jsonText = jsonMatch[0];
+        }
       }
+      
+      console.log('Extracted JSON text:', jsonText.substring(0, 200) + '...');
+      analysisData = JSON.parse(jsonText);
     } catch (parseError) {
       console.error('JSON parsing error:', parseError);
+      console.error('Raw AI response:', analysisContent);
       throw new Error('Failed to parse AI analysis results');
     }
 
