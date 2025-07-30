@@ -567,6 +567,14 @@ Create a realistic subdivision design optimized for maximum lot yield while meet
         }
       }
       
+      // Clean up JSON by removing comments and fixing common issues
+      jsonText = jsonText
+        .replace(/\/\/.*$/gm, '') // Remove single-line comments
+        .replace(/\/\*[\s\S]*?\*\//g, '') // Remove multi-line comments
+        .replace(/,\s*}/g, '}') // Remove trailing commas before closing braces
+        .replace(/,\s*]/g, ']') // Remove trailing commas before closing brackets
+        .trim();
+      
       console.log('Extracted JSON text:', jsonText.substring(0, 200) + '...');
       analysisData = JSON.parse(jsonText);
     } catch (parseError) {
