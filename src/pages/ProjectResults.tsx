@@ -130,7 +130,19 @@ const ProjectResults = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="sm" onClick={() => navigate(`/projects/${project.id}`)}>
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            onClick={() => {
+              try {
+                navigate(`/projects/${project.id}`);
+              } catch (error) {
+                console.error('Navigation error:', error);
+                // Fallback: use window.location for navigation
+                window.location.href = `/projects/${project.id}`;
+              }
+            }}
+          >
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Project
           </Button>
