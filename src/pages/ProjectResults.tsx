@@ -186,15 +186,20 @@ const ProjectResults = () => {
                 
                 <TabsContent value="interactive" className="mt-4">
                   {project?.survey_file_url ? (
-                    <LayoutVisualizer
-                      surveyImageUrl={project.survey_file_url}
-                      analysisData={project.layout_data}
-                      projectId={project.id}
-                      onLayoutUpdate={(layoutData) => {
-                        console.log('Layout updated:', layoutData);
-                        // Here you could save the updated layout back to the database
-                      }}
-                    />
+                    <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
+                      <div className="text-center text-muted-foreground">
+                        <h3 className="text-lg font-semibold mb-2">Interactive Canvas Temporarily Disabled</h3>
+                        <p className="mb-4">
+                          The interactive canvas is experiencing technical issues. Please use the SVG overlay for now.
+                        </p>
+                        <div className="space-y-2 text-sm">
+                          <p><strong>Analysis Status:</strong> {project.layout_data ? 'Complete' : 'Pending'}</p>
+                          {project.layout_data && (
+                            <p><strong>Detected Area:</strong> {project.layout_data.buildableArea?.totalAcres || 'N/A'} acres</p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   ) : (
                     <div className="flex items-center justify-center h-64 text-muted-foreground">
                       No survey file available for visualization
