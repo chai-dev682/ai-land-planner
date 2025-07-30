@@ -84,6 +84,28 @@ const ProjectDetail = () => {
           'analysisSource' in data.layout_data && data.layout_data.analysisSource === 'ai_vision') {
         setAnalysisResult(data.layout_data);
       }
+
+      // Fetch the latest zoning parameters from the database
+      const { data: zoningData, error: zoningError } = await supabase
+        .from('zoning_parameters')
+        .select('*')
+        .eq('project_id', id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (zoningData && !zoningError) {
+        setZoning({
+          minLotSize: zoningData.minimum_lot_size?.toString() || '',
+          setbackFront: zoningData.front_setback?.toString() || '',
+          setbackRear: zoningData.rear_setback?.toString() || '',
+          setbackSide: zoningData.side_setback?.toString() || '',
+          maxCoverage: zoningData.maximum_lot_coverage?.toString() || '',
+          maxHeight: zoningData.maximum_building_height?.toString() || '',
+          zoningType: zoningData.zoning_type || '',
+          utilities: []
+        });
+      }
     } catch (error) {
       console.error('Error fetching project:', error);
       toast({
@@ -129,7 +151,20 @@ const ProjectDetail = () => {
   };
 
   const generateLayout = async () => {
-    if (!project) return;
+    console.log('Generate Layout clicked', { 
+      project: !!project, 
+      surveyFile: project?.survey_file_name,
+      zoningType: zoning.zoningType 
+    });
+    
+    if (!project) {
+      toast({
+        title: "Error",
+        description: "Project data not loaded",
+        variant: "destructive"
+      });
+      return;
+    }
 
     toast({
       title: "Analysis Started",
