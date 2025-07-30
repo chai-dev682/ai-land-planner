@@ -41,15 +41,32 @@ const ProjectResults = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
-  // Mock data for demonstration
-  const layoutStats: LayoutStats = {
-    totalLots: 47,
-    totalArea: 12.5,
-    averageLotSize: 6200,
-    openSpace: 2.1,
-    roadLength: 2850,
-    efficiency: 87
+  // Calculate layout stats from actual analysis data or use defaults
+  const getLayoutStats = (): LayoutStats => {
+    if (project?.layout_data) {
+      const analysis = project.layout_data;
+      return {
+        totalLots: analysis.zoningRecommendations?.maxDensity || 0,
+        totalArea: analysis.buildableArea?.totalAcres || 0,
+        averageLotSize: analysis.zoningRecommendations?.minimumLotSize || 0,
+        openSpace: analysis.buffers?.waterBuffers || 0,
+        roadLength: 0, // This would come from the layout solver
+        efficiency: 0 // This would be calculated from the layout
+      };
+    }
+    
+    // Fallback to mock data if no analysis available
+    return {
+      totalLots: 0,
+      totalArea: 0,
+      averageLotSize: 0,
+      openSpace: 0,
+      roadLength: 0,
+      efficiency: 0
+    };
   };
+
+  const layoutStats = getLayoutStats();
 
   const fetchProject = async () => {
     if (!id || !user) return;
@@ -195,13 +212,32 @@ const ProjectResults = () => {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
-                  <h4 className="font-semibold text-green-800 mb-2">Optimization Successful</h4>
-                  <p className="text-green-700 text-sm">
-                    Generated layout maximizes lot yield while maintaining compliance with all zoning requirements.
-                    Achieved 87% efficiency rating with optimal infrastructure placement.
-                  </p>
-                </div>
+                {project.layout_data ? (
+                  <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                    <h4 className="font-semibold text-blue-800 mb-2">AI Analysis Completed</h4>
+                    <p className="text-blue-700 text-sm">
+                      Survey document analyzed successfully. Building area: {project.layout_data.buildableArea?.totalAcres || 'N/A'} acres
+                      {project.layout_data.analysisDate && (
+                        <span className="block mt-1">
+                          Analysis date: {new Date(project.layout_data.analysisDate).toLocaleDateString()}
+                        </span>
+                      )}
+                    </p>
+                    
+                    {project.layout_data.buildableArea && (
+                      <div className="mt-3 text-sm text-blue-600">
+                        <strong>Detected Constraints:</strong> {project.layout_data.buildableArea.constraints?.join(', ') || 'None specified'}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                    <h4 className="font-semibold text-yellow-800 mb-2">Analysis Pending</h4>
+                    <p className="text-yellow-700 text-sm">
+                      No AI analysis data available. Please trigger analysis from the project detail page.
+                    </p>
+                  </div>
+                )}
                 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div>
