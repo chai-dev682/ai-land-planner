@@ -128,6 +128,22 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
   const loadSurveyBackground = async (canvas: FabricCanvas, imageUrl: string) => {
     setIsLoading(true);
     try {
+      // Check if the file is a PDF
+      const isPDF = imageUrl.toLowerCase().includes('.pdf');
+      
+      if (isPDF) {
+        // For PDF files, show a placeholder message instead of trying to load as image
+        console.log('PDF file detected - cannot display as background image');
+        toast({
+          title: "PDF File Detected",
+          description: "Survey file is a PDF. Layout generation will work without background display.",
+          variant: "default"
+        });
+        setIsLoading(false);
+        return;
+      }
+
+      // Only try to load actual image files
       const img = await FabricImage.fromURL(imageUrl);
       
       // Scale image to fit canvas while maintaining aspect ratio
@@ -147,7 +163,8 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
         top: (canvas.height! - img.getScaledHeight()) / 2,
         selectable: false,
         evented: false,
-        opacity: 0.7
+        opacity: 0.7,
+        customType: 'survey'
       });
 
       canvas.add(img);
@@ -161,9 +178,9 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
     } catch (error) {
       console.error('Error loading survey image:', error);
       toast({
-        title: "Error",
-        description: "Failed to load survey image",
-        variant: "destructive"
+        title: "Background Load Failed",
+        description: "Could not load survey file as background. Layout generation will still work.",
+        variant: "default"
       });
     } finally {
       setIsLoading(false);
