@@ -45,14 +45,88 @@ serve(async (req) => {
     console.log('Converting file to array buffer...');
     const fileBuffer = await fileResponse.arrayBuffer();
     console.log(`File size: ${fileBuffer.byteLength} bytes`);
+    const mimeType = fileResponse.headers.get('content-type') || 'application/pdf';
     
+    // Check if file is a PDF - OpenAI vision API doesn't support PDFs
+    if (mimeType.includes('pdf') || fileUrl.toLowerCase().includes('.pdf')) {
+      console.log('PDF file detected - cannot analyze with vision API');
+      
+      // Return a helpful response for PDF files
+      const analysis = {
+        buildableArea: {
+          totalAcres: 0,
+          constraints: ["PDF format not supported for AI analysis"],
+          boundaries: "Unable to analyze PDF files with vision API"
+        },
+        slopes: {
+          averageSlope: 0,
+          maxSlope: 0,
+          slopeAreas: ["PDF analysis not available"]
+        },
+        buffers: {
+          waterBuffers: 0,
+          roadBuffers: 0,
+          utilityBuffers: 0,
+          other: ["Please upload an image format (JPG, PNG) of your survey"]
+        },
+        elevation: {
+          highestPoint: 0,
+          lowestPoint: 0,
+          elevationChange: 0,
+          floodZone: "Unknown - PDF format"
+        },
+        zoningRecommendations: {
+          minimumLotSize: 5000,
+          maxDensity: 4,
+          suggestedSetbacks: {
+            front: 25,
+            rear: 20,
+            side: 10
+          },
+          recommendedInfrastructure: ["Please convert PDF to image format for AI analysis"]
+        },
+        additionalConstraints: [
+          "PDF files cannot be analyzed by the AI vision system.",
+          "Please upload a JPG or PNG image of your survey document.",
+          "Alternatively, scan or screenshot your PDF as an image file."
+        ]
+      };
+
+      // Update the project with the analysis results
+      const { error: updateError } = await supabase
+        .from('projects')
+        .update({
+          layout_data: {
+            ...analysis,
+            analysisDate: new Date().toISOString(),
+            analysisSource: 'pdf_format_limitation',
+            error: 'PDF format not supported by vision API'
+          }
+        })
+        .eq('id', projectId);
+
+      if (updateError) {
+        console.error('Database update error:', updateError);
+        throw new Error('Failed to save analysis results');
+      }
+
+      return new Response(JSON.stringify({ 
+        success: true, 
+        analysis: analysis,
+        message: 'PDF detected. Please upload an image format (JPG/PNG) for AI analysis.'
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    
+    // For image files, proceed with vision analysis
     // For very large files, we might need to limit the size
     if (fileBuffer.byteLength > 20 * 1024 * 1024) { // 20MB limit
-      throw new Error('File too large. Please use a smaller PDF file (under 20MB)');
+      throw new Error('File too large. Please use a smaller image file (under 20MB)');
     }
     
     console.log('Converting to base64...');
-    // Convert to base64 using a more reliable method for large PDFs
+    // Convert to base64 using a more reliable method for large images
     const bytes = new Uint8Array(fileBuffer);
     let binary = '';
     
@@ -63,7 +137,6 @@ serve(async (req) => {
     
     const base64Data = btoa(binary);
     console.log('Base64 conversion completed');
-    const mimeType = fileResponse.headers.get('content-type') || 'application/pdf';
 
     const analysisPrompt = `Analyze this survey document and extract the following information in JSON format:
 
