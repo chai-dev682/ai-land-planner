@@ -39,6 +39,7 @@ const ProjectResults = () => {
   
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   
   // Mock data for demonstration
   const layoutStats: LayoutStats = {
@@ -54,6 +55,7 @@ const ProjectResults = () => {
     if (!id || !user) return;
 
     try {
+      setError(null);
       const { data, error } = await supabase
         .from('projects')
         .select('*')
@@ -65,12 +67,13 @@ const ProjectResults = () => {
       setProject(data);
     } catch (error) {
       console.error('Error fetching project:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Project not found';
+      setError(errorMessage);
       toast({
         title: "Error",
-        description: "Project not found",
+        description: errorMessage,
         variant: "destructive"
       });
-      navigate('/projects');
     } finally {
       setLoading(false);
     }
@@ -84,6 +87,20 @@ const ProjectResults = () => {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex items-center justify-center h-64 text-center">
+        <div>
+          <h3 className="text-lg font-semibold mb-2">Error Loading Project</h3>
+          <p className="text-muted-foreground mb-4">{error}</p>
+          <Button onClick={() => navigate('/projects')}>
+            Back to Projects
+          </Button>
+        </div>
       </div>
     );
   }
@@ -139,15 +156,21 @@ const ProjectResults = () => {
                 </TabsList>
                 
                 <TabsContent value="interactive" className="mt-4">
-                  <LayoutVisualizer
-                    surveyImageUrl={project.survey_file_url || undefined}
-                    analysisData={project.layout_data}
-                    projectId={project.id}
-                    onLayoutUpdate={(layoutData) => {
-                      console.log('Layout updated:', layoutData);
-                      // Here you could save the updated layout back to the database
-                    }}
-                  />
+                  {project?.survey_file_url ? (
+                    <LayoutVisualizer
+                      surveyImageUrl={project.survey_file_url}
+                      analysisData={project.layout_data}
+                      projectId={project.id}
+                      onLayoutUpdate={(layoutData) => {
+                        console.log('Layout updated:', layoutData);
+                        // Here you could save the updated layout back to the database
+                      }}
+                    />
+                  ) : (
+                    <div className="flex items-center justify-center h-64 text-muted-foreground">
+                      No survey file available for visualization
+                    </div>
+                  )}
                 </TabsContent>
                 
                 <TabsContent value="svg" className="mt-4">

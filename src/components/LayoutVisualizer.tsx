@@ -95,23 +95,33 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
   useEffect(() => {
     if (!canvasRef.current) return;
 
-    const canvas = new FabricCanvas(canvasRef.current, {
-      width: 1000,
-      height: 700,
-      backgroundColor: '#f8f9fa',
-      selection: activeTool === 'select'
-    });
+    try {
+      const canvas = new FabricCanvas(canvasRef.current, {
+        width: 1000,
+        height: 700,
+        backgroundColor: '#f8f9fa',
+        selection: activeTool === 'select'
+      });
 
-    setFabricCanvas(canvas);
+      setFabricCanvas(canvas);
 
-    // Load survey image as background if available
-    if (surveyImageUrl) {
-      loadSurveyBackground(canvas, surveyImageUrl);
+      // Load survey image as background if available
+      if (surveyImageUrl) {
+        loadSurveyBackground(canvas, surveyImageUrl);
+      }
+
+      return () => {
+        try {
+          canvas.dispose();
+        } catch (error) {
+          console.warn('Error disposing fabric canvas:', error);
+        }
+        setFabricCanvas(null);
+      };
+    } catch (error) {
+      console.error('Error initializing fabric canvas:', error);
+      setFabricCanvas(null);
     }
-
-    return () => {
-      canvas.dispose();
-    };
   }, [surveyImageUrl]);
 
   // Load survey image as background
