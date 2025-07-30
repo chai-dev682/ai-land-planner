@@ -91,38 +91,62 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
     fetchZoningParameters();
   }, [projectId]);
 
-  // Initialize Fabric.js canvas
   useEffect(() => {
     if (!canvasRef.current) return;
 
-    try {
-      const canvas = new FabricCanvas(canvasRef.current, {
-        width: 1000,
-        height: 700,
-        backgroundColor: '#f8f9fa',
-        selection: activeTool === 'select'
-      });
+    let mounted = true;
+    let canvas: FabricCanvas | null = null;
 
-      setFabricCanvas(canvas);
+    const initializeCanvas = async () => {
+      try {
+        // Small delay to ensure DOM is ready and avoid React insertion conflicts
+        await new Promise(resolve => setTimeout(resolve, 100));
+        
+        if (!mounted || !canvasRef.current) return;
 
-      // Load survey image as background if available
-      if (surveyImageUrl) {
-        loadSurveyBackground(canvas, surveyImageUrl);
-      }
+        canvas = new FabricCanvas(canvasRef.current, {
+          width: 1000,
+          height: 700,
+          backgroundColor: '#f8f9fa',
+          selection: activeTool === 'select'
+        });
 
-      return () => {
-        try {
+        if (!mounted) {
           canvas.dispose();
-        } catch (error) {
-          console.warn('Error disposing fabric canvas:', error);
+          return;
+        }
+
+        setFabricCanvas(canvas);
+
+        // Load survey image as background if available
+        if (surveyImageUrl && mounted) {
+          loadSurveyBackground(canvas, surveyImageUrl);
+        }
+      } catch (error) {
+        console.error('Error initializing fabric canvas:', error);
+        if (mounted) {
+          setFabricCanvas(null);
+        }
+      }
+    };
+
+    initializeCanvas();
+
+    return () => {
+      mounted = false;
+      // Cleanup with proper timing to avoid DOM conflicts
+      setTimeout(() => {
+        if (canvas) {
+          try {
+            canvas.dispose();
+          } catch (error) {
+            console.warn('Error disposing fabric canvas:', error);
+          }
         }
         setFabricCanvas(null);
-      };
-    } catch (error) {
-      console.error('Error initializing fabric canvas:', error);
-      setFabricCanvas(null);
-    }
-  }, [surveyImageUrl]);
+      }, 50);
+    };
+  }, [surveyImageUrl, activeTool]);
 
   // Load survey image as background
   const loadSurveyBackground = async (canvas: FabricCanvas, imageUrl: string) => {
