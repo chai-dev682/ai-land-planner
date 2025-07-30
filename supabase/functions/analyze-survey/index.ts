@@ -105,6 +105,7 @@ serve(async (req) => {
 
 Provide accurate measurements and realistic recommendations based on typical subdivision development practices. If specific values cannot be determined from the document, provide reasonable estimates based on visible features and standard practices.`;
 
+    console.log('Sending request to OpenAI...');
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -112,7 +113,7 @@ Provide accurate measurements and realistic recommendations based on typical sub
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-4.1-2025-04-14',
+        model: 'gpt-4o',
         messages: [
           {
             role: 'user',
@@ -135,8 +136,14 @@ Provide accurate measurements and realistic recommendations based on typical sub
 
     if (!response.ok) {
       const errorData = await response.text();
-      console.error('OpenAI API error:', errorData);
-      throw new Error(`OpenAI API error: ${response.status}`);
+      console.error('OpenAI API error details:', {
+        status: response.status,
+        statusText: response.statusText,
+        error: errorData,
+        fileSize: fileBuffer.byteLength,
+        mimeType: mimeType
+      });
+      throw new Error(`OpenAI API error: ${response.status} - ${errorData}`);
     }
 
     const data = await response.json();
