@@ -162,7 +162,25 @@ export const LayoutVisualizer: React.FC<LayoutVisualizerProps> = ({
 
   // Generate AI-based layout overlay using selected engine
   const generateAILayout = () => {
-    if (!fabricCanvas || !analysisData) return;
+    console.log('Generate AI Layout clicked', { fabricCanvas: !!fabricCanvas, analysisData: !!analysisData });
+    
+    if (!fabricCanvas) {
+      toast({
+        title: "Canvas Not Ready",
+        description: "Canvas is not initialized yet. Please wait and try again.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    if (!analysisData) {
+      toast({
+        title: "No Analysis Data",
+        description: "Please upload and analyze a survey file first before generating a layout.",
+        variant: "destructive"
+      });
+      return;
+    }
 
     // Clear existing layout objects
     const objects = fabricCanvas.getObjects().filter(obj => 
