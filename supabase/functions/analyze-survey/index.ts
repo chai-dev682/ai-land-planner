@@ -36,9 +36,25 @@ serve(async (req) => {
 
     // Download the file to get base64 data
     const fileResponse = await fetch(fileUrl);
+    
+    if (!fileResponse.ok) {
+      throw new Error(`Failed to download file: ${fileResponse.status} ${fileResponse.statusText}`);
+    }
+    
     const fileBuffer = await fileResponse.arrayBuffer();
-    const base64Data = btoa(String.fromCharCode(...new Uint8Array(fileBuffer)));
-    const mimeType = fileResponse.headers.get('content-type') || 'image/jpeg';
+    
+    // Convert to base64 more efficiently for large files
+    const uint8Array = new Uint8Array(fileBuffer);
+    let binaryString = '';
+    const chunkSize = 8192; // Process in chunks to avoid stack overflow
+    
+    for (let i = 0; i < uint8Array.length; i += chunkSize) {
+      const chunk = uint8Array.slice(i, i + chunkSize);
+      binaryString += String.fromCharCode.apply(null, Array.from(chunk));
+    }
+    
+    const base64Data = btoa(binaryString);
+    const mimeType = fileResponse.headers.get('content-type') || 'application/pdf';
 
     const analysisPrompt = `Analyze this survey document and extract the following information in JSON format:
 
