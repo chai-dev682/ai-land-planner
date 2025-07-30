@@ -35,25 +35,34 @@ serve(async (req) => {
     }
 
     // Download the file to get base64 data
+    console.log('Fetching file from URL...');
     const fileResponse = await fetch(fileUrl);
     
     if (!fileResponse.ok) {
       throw new Error(`Failed to download file: ${fileResponse.status} ${fileResponse.statusText}`);
     }
     
+    console.log('Converting file to array buffer...');
     const fileBuffer = await fileResponse.arrayBuffer();
+    console.log(`File size: ${fileBuffer.byteLength} bytes`);
     
-    // Convert to base64 more efficiently for large files
-    const uint8Array = new Uint8Array(fileBuffer);
-    let binaryString = '';
-    const chunkSize = 8192; // Process in chunks to avoid stack overflow
-    
-    for (let i = 0; i < uint8Array.length; i += chunkSize) {
-      const chunk = uint8Array.slice(i, i + chunkSize);
-      binaryString += String.fromCharCode.apply(null, Array.from(chunk));
+    // For very large files, we might need to limit the size
+    if (fileBuffer.byteLength > 20 * 1024 * 1024) { // 20MB limit
+      throw new Error('File too large. Please use a smaller PDF file (under 20MB)');
     }
     
-    const base64Data = btoa(binaryString);
+    console.log('Converting to base64...');
+    // Convert to base64 using a more reliable method for large PDFs
+    const bytes = new Uint8Array(fileBuffer);
+    let binary = '';
+    
+    // Process byte by byte to avoid any stack overflow issues
+    for (let i = 0; i < bytes.byteLength; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    
+    const base64Data = btoa(binary);
+    console.log('Base64 conversion completed');
     const mimeType = fileResponse.headers.get('content-type') || 'application/pdf';
 
     const analysisPrompt = `Analyze this survey document and extract the following information in JSON format:
