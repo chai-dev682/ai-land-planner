@@ -27,27 +27,50 @@ export const SVGLayoutOverlay: React.FC<SVGLayoutOverlayProps> = ({
   const [lotOpacity, setLotOpacity] = useState(0.3);
   const { toast } = useToast();
 
-  // Generate lots based on AI analysis
+  // Generate lots from AI subdivision design
   const generateLots = () => {
+    // First check if we have AI-generated subdivision design
+    if (analysisData?.subdivisionDesign?.lots) {
+      const designLots = analysisData.subdivisionDesign.lots;
+      const siteData = analysisData.siteData;
+      
+      // Scale lots to SVG viewport
+      const scaleX = width / (siteData?.propertyWidth || 1000);
+      const scaleY = height / (siteData?.propertyDepth || 1000);
+      
+      return designLots.map((lot) => ({
+        id: `lot-${lot.lotNumber}`,
+        x: lot.x * scaleX,
+        y: lot.y * scaleY,
+        width: lot.width * scaleX,
+        height: lot.depth * scaleY,
+        lotNumber: lot.lotNumber,
+        area: lot.area,
+        frontage: lot.frontage,
+        shape: lot.shape || 'rectangular'
+      }));
+    }
+    
+    // Fallback to basic grid layout
     if (!analysisData?.zoningRecommendations) return [];
 
     const lots = [];
     const recommendations = analysisData.zoningRecommendations;
-    const minLotSize = recommendations.minimumLotSize || 5000;
+    const minLotSize = recommendations.minimumLotSize || 8000;
     const lotWidth = Math.sqrt(minLotSize * 0.6);
     const lotHeight = minLotSize / lotWidth;
 
     // Scale to SVG dimensions
-    const scaledWidth = (lotWidth / 100) * width * 0.1;
-    const scaledHeight = (lotHeight / 100) * height * 0.1;
+    const scaledWidth = (lotWidth / 100) * width * 0.08;
+    const scaledHeight = (lotHeight / 100) * height * 0.08;
 
-    const lotsPerRow = Math.floor((width * 0.8) / (scaledWidth + 15));
-    const rowCount = Math.floor((height * 0.8) / (scaledHeight + 20));
+    const lotsPerRow = Math.floor((width * 0.8) / (scaledWidth + 10));
+    const rowCount = Math.floor((height * 0.8) / (scaledHeight + 15));
 
     for (let row = 0; row < rowCount; row++) {
       for (let col = 0; col < lotsPerRow; col++) {
-        const x = width * 0.1 + col * (scaledWidth + 15);
-        const y = height * 0.1 + row * (scaledHeight + 20);
+        const x = width * 0.1 + col * (scaledWidth + 10);
+        const y = height * 0.1 + row * (scaledHeight + 15);
 
         lots.push({
           id: `lot-${row}-${col}`,
@@ -55,7 +78,9 @@ export const SVGLayoutOverlay: React.FC<SVGLayoutOverlayProps> = ({
           y,
           width: scaledWidth,
           height: scaledHeight,
-          lotNumber: row * lotsPerRow + col + 1
+          lotNumber: row * lotsPerRow + col + 1,
+          area: minLotSize,
+          shape: 'rectangular'
         });
       }
     }
@@ -63,8 +88,47 @@ export const SVGLayoutOverlay: React.FC<SVGLayoutOverlayProps> = ({
     return lots;
   };
 
-  // Generate road network
+  // Generate road network from AI design
   const generateRoads = () => {
+    // Use AI-generated roads if available
+    if (analysisData?.subdivisionDesign?.roads) {
+      const designRoads = analysisData.subdivisionDesign.roads;
+      const siteData = analysisData.siteData;
+      
+      // Scale roads to SVG viewport
+      const scaleX = width / (siteData?.propertyWidth || 1000);
+      const scaleY = height / (siteData?.propertyDepth || 1000);
+      
+      return designRoads.map((road, index) => {
+        if (road.isCurved && road.type === 'cul-de-sac') {
+          // Create curved path for cul-de-sac
+          const centerX = road.centerX * scaleX;
+          const centerY = road.centerY * scaleY;
+          const radius = road.radius * scaleX;
+          return {
+            id: `road-${index}`,
+            type: road.type,
+            name: road.name,
+            isCulDeSac: true,
+            centerX,
+            centerY,
+            radius,
+            width: road.width
+          };
+        } else {
+          // Regular road
+          return {
+            id: `road-${index}`,
+            type: road.type,
+            name: road.name,
+            points: `M${road.startX * scaleX},${road.startY * scaleY} L${road.endX * scaleX},${road.endY * scaleY}`,
+            width: road.width * (scaleX + scaleY) / 2
+          };
+        }
+      });
+    }
+    
+    // Fallback road network
     const roads = [
       // Main access road
       {
@@ -275,27 +339,61 @@ export const SVGLayoutOverlay: React.FC<SVGLayoutOverlayProps> = ({
                 />
               )}
 
-              {/* Roads */}
+              {/* AI-Generated Roads */}
               {showRoads && roads.map((road) => (
                 <g key={road.id}>
-                  <path
-                    d={road.points}
-                    stroke="#6b7280"
-                    strokeWidth={road.width}
-                    fill="none"
-                    opacity="0.8"
-                  />
-                  {road.type === 'main' && (
-                    <text
-                      x={width / 2}
-                      y={height * 0.5 - 5}
-                      textAnchor="middle"
-                      fontSize="12"
-                      fill="#374151"
-                      fontWeight="bold"
-                    >
-                      Main Access Road
-                    </text>
+                  {road.isCulDeSac ? (
+                    // Render cul-de-sac as circle
+                    <>
+                      <circle
+                        cx={road.centerX}
+                        cy={road.centerY}
+                        r={road.radius}
+                        fill="rgba(75, 85, 99, 0.8)"
+                        stroke="#374151"
+                        strokeWidth="2"
+                      />
+                      <text
+                        x={road.centerX}
+                        y={road.centerY}
+                        textAnchor="middle"
+                        fontSize="10"
+                        fill="white"
+                        fontWeight="bold"
+                      >
+                        {road.name || 'CUL-DE-SAC'}
+                      </text>
+                    </>
+                  ) : (
+                    // Regular road
+                    <>
+                      <path
+                        d={road.points}
+                        stroke="#4b5563"
+                        strokeWidth={road.width || 20}
+                        fill="none"
+                        opacity="0.8"
+                        strokeLinecap="round"
+                      />
+                      {road.name && (
+                        <text
+                          x={road.points ? 
+                            (parseFloat(road.points.split('M')[1].split(',')[0]) + 
+                             parseFloat(road.points.split('L')[1].split(',')[0])) / 2 : 
+                            width / 2}
+                          y={road.points ? 
+                            (parseFloat(road.points.split(',')[1].split(' ')[0]) + 
+                             parseFloat(road.points.split(',')[2])) / 2 - 5 : 
+                            height * 0.5 - 5}
+                          textAnchor="middle"
+                          fontSize="10"
+                          fill="#374151"
+                          fontWeight="bold"
+                        >
+                          {road.name}
+                        </text>
+                      )}
+                    </>
                   )}
                 </g>
               ))}
@@ -404,8 +502,95 @@ export const SVGLayoutOverlay: React.FC<SVGLayoutOverlayProps> = ({
                 </g>
               ))}
 
+              {/* AI-Generated Infrastructure (Detention Ponds, etc.) */}
+              {analysisData?.subdivisionDesign?.infrastructure && analysisData.subdivisionDesign.infrastructure.map((infra: any, index: number) => {
+                const siteData = analysisData.siteData;
+                const scaleX = width / (siteData?.propertyWidth || 1000);
+                const scaleY = height / (siteData?.propertyDepth || 1000);
+                
+                return (
+                  <g key={`infrastructure-${index}`}>
+                    {infra.type === 'detention_pond' && (
+                      <>
+                        <ellipse
+                          cx={infra.x * scaleX + (infra.width * scaleX) / 2}
+                          cy={infra.y * scaleY + (infra.height * scaleY) / 2}
+                          rx={(infra.width * scaleX) / 2}
+                          ry={(infra.height * scaleY) / 2}
+                          fill="rgba(59, 130, 246, 0.4)"
+                          stroke="#2563eb"
+                          strokeWidth="2"
+                        />
+                        <text
+                          x={infra.x * scaleX + (infra.width * scaleX) / 2}
+                          y={infra.y * scaleY + (infra.height * scaleY) / 2}
+                          textAnchor="middle"
+                          fontSize="10"
+                          fill="#1e40af"
+                          fontWeight="bold"
+                        >
+                          DETENTION
+                        </text>
+                        <text
+                          x={infra.x * scaleX + (infra.width * scaleX) / 2}
+                          y={infra.y * scaleY + (infra.height * scaleY) / 2 + 12}
+                          textAnchor="middle"
+                          fontSize="8"
+                          fill="#1e40af"
+                        >
+                          POND
+                        </text>
+                      </>
+                    )}
+                  </g>
+                );
+              })}
+
+              {/* AI-Generated Lots from Subdivision Design */}
+              {showLots && analysisData?.subdivisionDesign?.lots && analysisData.subdivisionDesign.lots.map((lot: any) => {
+                const siteData = analysisData.siteData;
+                const scaleX = width / (siteData?.propertyWidth || 1000);
+                const scaleY = height / (siteData?.propertyDepth || 1000);
+                
+                return (
+                  <g key={`ai-lot-${lot.lotNumber}`}>
+                    <rect
+                      x={lot.x * scaleX}
+                      y={lot.y * scaleY}
+                      width={lot.width * scaleX}
+                      height={lot.depth * scaleY}
+                      fill={lot.shape === 'pie-shaped' ? 'rgba(147, 197, 114, 0.4)' : 'rgba(34, 197, 94, 0.4)'}
+                      fillOpacity={lotOpacity}
+                      stroke={lot.shape === 'pie-shaped' ? '#93c572' : '#22c55e'}
+                      strokeWidth="1.5"
+                    />
+                    <text
+                      x={lot.x * scaleX + (lot.width * scaleX) / 2}
+                      y={lot.y * scaleY + (lot.depth * scaleY) / 2}
+                      textAnchor="middle"
+                      fontSize="12"
+                      fill="#166534"
+                      dy="0.3em"
+                      fontWeight="bold"
+                    >
+                      {lot.lotNumber}
+                    </text>
+                    <text
+                      x={lot.x * scaleX + (lot.width * scaleX) / 2}
+                      y={lot.y * scaleY + (lot.depth * scaleY) / 2 + 14}
+                      textAnchor="middle"
+                      fontSize="8"
+                      fill="#166534"
+                      dy="0.3em"
+                    >
+                      {Math.round(lot.area).toLocaleString()} SF
+                    </text>
+                  </g>
+                );
+              })}
+
               {/* Fallback: Render generated lots if no layout solution */}
-              {showLots && !analysisData?.layoutSolution?.lots && lots.map((lot) => (
+              {showLots && !analysisData?.subdivisionDesign?.lots && !analysisData?.layoutSolution?.lots && lots.map((lot) => (
                 <g key={lot.id}>
                   <rect
                     x={lot.x}
@@ -458,37 +643,106 @@ export const SVGLayoutOverlay: React.FC<SVGLayoutOverlayProps> = ({
       {/* Statistics */}
       <Card>
         <CardHeader>
-          <CardTitle>Generated Layout Statistics</CardTitle>
+          <CardTitle>Subdivision Layout Statistics</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
             <div>
               <p className="font-medium">Total Lots</p>
               <p className="text-2xl font-bold text-primary">
-                {analysisData?.layoutSolution?.lots?.length || lots.length || 0}
+                {analysisData?.statistics?.totalLots || 
+                 analysisData?.subdivisionDesign?.totalLots || 
+                 analysisData?.layoutSolution?.lots?.length || 
+                 lots.length || 0}
               </p>
             </div>
             <div>
-              <p className="font-medium">Roads & Cul-de-sacs</p>
-              <p className="text-2xl font-bold text-primary">
-                {analysisData?.layoutSolution?.roads?.length || roads.length || 0}
+              <p className="font-medium">Average Lot Size</p>
+              <p className="text-lg font-bold text-primary">
+                {analysisData?.statistics?.averageLotSize ? 
+                  `${Math.round(analysisData.statistics.averageLotSize).toLocaleString()} SF` : 
+                  'N/A'}
               </p>
             </div>
             <div>
               <p className="font-medium">Road Length</p>
-              <p className="text-2xl font-bold text-primary">
-                {Math.round(analysisData?.layoutSolution?.totalRoadLength || 0)} ft
+              <p className="text-lg font-bold text-primary">
+                {analysisData?.statistics?.totalRoadLength ? 
+                  `${Math.round(analysisData.statistics.totalRoadLength).toLocaleString()} ft` : 
+                  Math.round(analysisData?.layoutSolution?.totalRoadLength || 0) + ' ft'}
+              </p>
+            </div>
+            <div>
+              <p className="font-medium">Open Space</p>
+              <p className="text-lg font-bold text-primary">
+                {analysisData?.statistics?.openSpace ? 
+                  `${analysisData.statistics.openSpace.toFixed(1)} acres` : 
+                  'N/A'}
+              </p>
+            </div>
+            <div>
+              <p className="font-medium">Detention Area</p>
+              <p className="text-lg font-bold text-primary">
+                {analysisData?.statistics?.detentionArea ? 
+                  `${Math.round(analysisData.statistics.detentionArea).toLocaleString()} SF` : 
+                  'N/A'}
+              </p>
+            </div>
+            <div>
+              <p className="font-medium">Lot Yield</p>
+              <p className="text-lg font-bold text-primary">
+                {analysisData?.statistics?.lotYield ? 
+                  `${analysisData.statistics.lotYield.toFixed(1)} lots/acre` : 
+                  'N/A'}
               </p>
             </div>
             <div>
               <p className="font-medium">Efficiency</p>
-              <p className="text-2xl font-bold text-primary">
-                {Math.round((analysisData?.layoutSolution?.efficiency || 0) * 100)}%
+              <p className="text-lg font-bold text-primary">
+                {analysisData?.statistics?.efficiency ? 
+                  `${Math.round(analysisData.statistics.efficiency)}%` : 
+                  Math.round((analysisData?.layoutSolution?.efficiency || 0) * 100) + '%'}
+              </p>
+            </div>
+            <div>
+              <p className="font-medium">Total Site</p>
+              <p className="text-lg font-bold text-primary">
+                {analysisData?.siteData?.totalAcres ? 
+                  `${analysisData.siteData.totalAcres} acres` : 
+                  'N/A'}
               </p>
             </div>
           </div>
           
-          {analysisData?.layoutSolution?.lots && (
+          {/* AI Subdivision Design Stats */}
+          {analysisData?.subdivisionDesign?.lots && (
+            <div className="mt-4 pt-4 border-t">
+              <h4 className="font-semibold mb-2">Lot Distribution</h4>
+              <div className="grid grid-cols-3 gap-4 text-sm">
+                <div>
+                  <p className="text-muted-foreground">Rectangular Lots</p>
+                  <p className="font-medium">
+                    {analysisData.subdivisionDesign.lots.filter((lot: any) => lot.shape === 'rectangular').length}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Pie-Shaped Lots</p>
+                  <p className="font-medium">
+                    {analysisData.subdivisionDesign.lots.filter((lot: any) => lot.shape === 'pie-shaped').length}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Irregular Lots</p>
+                  <p className="font-medium">
+                    {analysisData.subdivisionDesign.lots.filter((lot: any) => lot.shape === 'irregular').length}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+          
+          {/* Fallback to layoutSolution stats */}
+          {!analysisData?.subdivisionDesign?.lots && analysisData?.layoutSolution?.lots && (
             <div className="mt-4 pt-4 border-t">
               <h4 className="font-semibold mb-2">Lot Distribution</h4>
               <div className="grid grid-cols-2 gap-4 text-sm">

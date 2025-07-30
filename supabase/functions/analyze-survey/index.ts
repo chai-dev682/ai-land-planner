@@ -425,55 +425,83 @@ serve(async (req) => {
     const base64Data = btoa(binary);
     console.log('Base64 conversion completed');
 
-    const analysisPrompt = `Analyze this survey document and extract the following information in JSON format:
+    const analysisPrompt = `You are a professional civil engineer and subdivision planner. Analyze this survey and create a comprehensive subdivision design similar to professional plat drawings. Design an optimal subdivision layout with numbered lots, curved roads, and proper infrastructure.
 
+**Design Requirements:**
+- Identify property boundaries, constraints, and existing features
+- Create numbered lots (1, 2, 3, etc.) with realistic dimensions
+- Design road network with curves and cul-de-sacs for maximum lot yield
+- Include detention pond(s) and stormwater management
+- Apply proper setbacks and engineering standards
+
+**Output JSON Format:**
 {
   "siteData": {
     "totalAcres": number,
-    "canvasWidth": number (in feet),
-    "canvasHeight": number (in feet),
-    "boundaries": "description of property boundaries"
+    "propertyWidth": number (in feet),
+    "propertyDepth": number (in feet),
+    "boundaries": "detailed boundary description with dimensions"
   },
-  "constraints": ["constraint1", "constraint2"],
-  "slopes": {
-    "averageSlope": number,
-    "maxSlope": number,
-    "slopeAreas": ["area descriptions with slope percentages"]
+  "subdivisionDesign": {
+    "totalLots": number,
+    "lots": [
+      {
+        "lotNumber": number,
+        "area": number (square feet),
+        "width": number (feet),
+        "depth": number (feet),
+        "x": number (position from left),
+        "y": number (position from top),
+        "frontage": number (street frontage in feet),
+        "shape": "rectangular" | "irregular" | "pie-shaped"
+      }
+    ],
+    "roads": [
+      {
+        "name": "string (e.g., 'Main Street', 'Cul-de-sac A')",
+        "type": "main" | "cul-de-sac" | "connector",
+        "startX": number,
+        "startY": number,
+        "endX": number,
+        "endY": number,
+        "width": number (feet),
+        "length": number (feet),
+        "isCurved": boolean,
+        "centerX": number (if curved),
+        "centerY": number (if curved),
+        "radius": number (if curved)
+      }
+    ],
+    "infrastructure": [
+      {
+        "type": "detention_pond" | "stormwater" | "entrance",
+        "x": number,
+        "y": number,
+        "width": number,
+        "height": number,
+        "area": number (square feet)
+      }
+    ]
   },
-  "buffers": {
-    "waterBuffers": number,
-    "roadBuffers": number,
-    "utilityBuffers": number,
-    "other": ["other buffer requirements"]
+  "statistics": {
+    "totalLots": number,
+    "averageLotSize": number (square feet),
+    "totalRoadLength": number (feet),
+    "detentionArea": number (square feet),
+    "openSpace": number (acres),
+    "developedArea": number (acres),
+    "lotYield": number (lots per acre),
+    "efficiency": number (percentage of usable land)
   },
-  "elevation": {
-    "highestPoint": number,
-    "lowestPoint": number,
-    "elevationChange": number,
-    "floodZone": "flood zone designation if any"
-  },
-  "zoningRecommendations": {
-    "minimumLotSize": number (in square feet),
-    "maxDensity": number (units per acre),
-    "suggestedSetbacks": {
-      "front": number,
-      "rear": number,
-      "side": number
-    },
-    "recommendedInfrastructure": ["infrastructure recommendations"]
-  },
-  "unbuildableZones": [
-    {
-      "x": number,
-      "y": number, 
-      "width": number,
-      "height": number,
-      "type": "steep_slope" | "buffer" | "wetland" | "existing_structure"
-    }
-  ]
+  "constraints": ["identified constraints"],
+  "setbacks": {
+    "front": number (feet),
+    "rear": number (feet),
+    "side": number (feet)
+  }
 }
 
-Focus on extracting dimensions in feet, lot size requirements, and identifying any unbuildable areas. Provide realistic measurements based on typical residential subdivision standards.`;
+Create a realistic subdivision design optimized for maximum lot yield while meeting all engineering and zoning requirements.`;
 
     console.log('Sending request to OpenAI...');
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
