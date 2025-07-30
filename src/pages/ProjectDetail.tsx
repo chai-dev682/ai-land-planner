@@ -46,6 +46,7 @@ const ProjectDetail = () => {
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const [zoning, setZoning] = useState<ZoningRequirements>({
     minLotSize: '',
     setbackFront: '',
@@ -166,13 +167,60 @@ const ProjectDetail = () => {
       return;
     }
 
-    toast({
-      title: "Analysis Started",
-      description: "Generating optimized subdivision layout..."
-    });
+    if (!project.survey_file_url) {
+      toast({
+        title: "Error",
+        description: "Please upload a survey file first",
+        variant: "destructive"
+      });
+      return;
+    }
 
-    // Navigate to results page
-    navigate(`/projects/${project.id}/results`);
+    setGenerating(true);
+
+    try {
+      toast({
+        title: "Analysis Started",
+        description: "AI is analyzing your survey document..."
+      });
+
+      // Call the analyze-survey edge function
+      console.log('Calling analyze-survey function...');
+      const { data, error } = await supabase.functions.invoke('analyze-survey', {
+        body: {
+          fileUrl: project.survey_file_url,
+          projectId: project.id
+        }
+      });
+
+      if (error) {
+        console.error('Edge function error:', error);
+        throw error;
+      }
+
+      console.log('Analysis response:', data);
+
+      if (data.success) {
+        toast({
+          title: "Analysis Complete",
+          description: "Survey analyzed successfully. Generating layout...",
+        });
+
+        // Navigate to results page after analysis
+        navigate(`/projects/${project.id}/results`);
+      } else {
+        throw new Error(data.error || 'Analysis failed');
+      }
+    } catch (error) {
+      console.error('Error generating layout:', error);
+      toast({
+        title: "Analysis Failed",
+        description: error instanceof Error ? error.message : "Failed to analyze survey document",
+        variant: "destructive"
+      });
+    } finally {
+      setGenerating(false);
+    }
   };
 
   const handleFileUploaded = async (fileUrl: string, fileName: string) => {
@@ -442,10 +490,17 @@ const ProjectDetail = () => {
                   <Button 
                     size="lg" 
                     onClick={generateLayout}
-                    disabled={!project.survey_file_name || !zoning.zoningType}
+                    disabled={!project.survey_file_name || !zoning.zoningType || generating}
                     className="w-full max-w-md mx-auto"
                   >
-                    Generate Optimized Layout
+                    {generating ? (
+                      <>
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                        Analyzing Survey...
+                      </>
+                    ) : (
+                      'Generate Optimized Layout'
+                    )}
                   </Button>
                   
                   {(!project.survey_file_name || !zoning.zoningType) && (
