@@ -13,35 +13,36 @@ const corsHeaders = {
 
 const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-// Subdivision Layout Generator - Creates actual road and lot layouts
+// Enhanced Subdivision Layout Generator - Creates realistic road and lot layouts
 function generateSubdivisionLayout(analysisData) {
-  console.log('Generating subdivision layout with data:', analysisData);
+  console.log('Generating enhanced subdivision layout with data:', analysisData);
   
   const siteData = analysisData.siteData || {};
-  const totalAcres = siteData.totalAcres || 5;
-  const canvasWidth = siteData.canvasWidth || (totalAcres * 43560) ** 0.5;
-  const canvasHeight = siteData.canvasHeight || canvasWidth;
+  const roadNetwork = analysisData.roadNetwork || {};
+  const aiLots = analysisData.lots || [];
+  const infrastructure = analysisData.infrastructure || [];
   
-  const zoning = analysisData.zoningRecommendations || {};
-  const minLotSize = zoning.minimumLotSize || 5000;
-  const setbacks = zoning.suggestedSetbacks || { front: 25, rear: 20, side: 10 };
+  // Use AI-extracted boundary data or fallback to defaults
+  const totalAcres = siteData.totalAcres || 5;
+  const propertyWidth = siteData.propertyWidth || Math.sqrt(totalAcres * 43560 * 1.3);
+  const propertyDepth = siteData.propertyDepth || Math.sqrt(totalAcres * 43560 * 0.77);
   
   const config = {
-    canvasWidth: Math.max(canvasWidth, 500),
-    canvasHeight: Math.max(canvasHeight, 500),
-    minLotSize: minLotSize,
-    minLotWidth: Math.sqrt(minLotSize * 0.6), // Typical lot proportions
-    minLotDepth: Math.sqrt(minLotSize * 1.67),
-    frontSetback: setbacks.front || 25,
-    rearSetback: setbacks.rear || 20,
-    sideSetback: setbacks.side || 10,
-    cornerSideSetback: (setbacks.side || 10) + 5,
-    roadWidth: 28, // Standard residential road
-    sidewalkWidth: 5,
-    utilityWidth: 8,
-    maxSlope: analysisData.slopes?.maxSlope || 15,
-    detentionPercent: 0.1,
-    layoutGoal: 'balanced'
+    canvasWidth: Math.max(propertyWidth, 500),
+    canvasHeight: Math.max(propertyDepth, 500),
+    totalAcres: totalAcres,
+    minLotSize: 10000, // Required 10,000 sf minimum
+    standardLotWidth: 80, // 80' x 125' typical
+    standardLotDepth: 125,
+    frontSetback: 25,
+    rearSetback: 15,
+    sideSetback: 10,
+    cornerSideSetback: 15,
+    rightOfWayWidth: 50, // 50' Right of Way
+    pavementWidth: 24, // 24' pavement
+    culDeSacRadius: 40, // 80' turnaround diameter = 40' radius
+    detentionPercent: 0.1, // 10% of site
+    boundaryVertices: siteData.boundaryVertices || []
   };
   
   const unbuildableZones = analysisData.unbuildableZones || [];
@@ -54,6 +55,9 @@ function generateSubdivisionLayout(analysisData) {
   // Generate lots
   const lots = generateLots(config, roads, unbuildableZones);
   
+  // Generate detention pond (10% of site area)
+  const detentionPond = generateDetentionPond(config, lots, roads);
+  
   // Calculate metrics
   const totalRoadLength = roads.reduce((sum, road) => sum + road.length, 0);
   const buildableAreaUsed = lots.reduce((sum, lot) => sum + lot.area, 0);
@@ -62,13 +66,16 @@ function generateSubdivisionLayout(analysisData) {
   return {
     lots: lots,
     roads: roads,
+    infrastructure: [detentionPond],
     totalLots: lots.length,
     totalRoadLength: totalRoadLength,
     buildableAreaUsed: buildableAreaUsed,
-    detentionArea: (config.canvasWidth * config.canvasHeight) * config.detentionPercent,
+    detentionArea: detentionPond.area,
     efficiency: efficiency,
     objective: lots.length - (totalRoadLength / 1000), // Lots minus road cost factor
     feasible: lots.length > 0,
+    solverUsed: 'Enhanced Civil Engineering Layout Generator',
+    solvingTime: 0,
     constraints: {
       allLotsHaveAccess: lots.every(lot => lot.accessRoadId),
       allConstraintsMet: lots.every(lot => lot.isValid),
@@ -79,86 +86,87 @@ function generateSubdivisionLayout(analysisData) {
 
 function generateRoadNetwork(config) {
   const roads = [];
-  const { canvasWidth, canvasHeight, roadWidth } = config;
+  const { canvasWidth, canvasHeight, rightOfWayWidth, pavementWidth, culDeSacRadius } = config;
+  const margin = rightOfWayWidth;
   
-  // Main collector road (horizontal through middle)
+  // Main collector road entering from property entrance
+  const mainRoadY = canvasHeight * 0.7; // Lower portion for main access
   roads.push({
     id: 'main_collector',
-    x1: roadWidth,
-    y1: canvasHeight * 0.5,
-    x2: canvasWidth - roadWidth,
-    y2: canvasHeight * 0.5,
-    width: roadWidth * 1.2,
-    type: 'main',
-    length: canvasWidth - 2 * roadWidth,
+    x1: 0,
+    y1: mainRoadY,
+    x2: canvasWidth * 0.8,
+    y2: mainRoadY,
+    width: rightOfWayWidth,
+    pavementWidth: pavementWidth,
+    type: 'main_collector',
+    length: canvasWidth * 0.8,
     connectedLots: [],
     isDeadEnd: false
   });
   
-  // Perpendicular access roads with cul-de-sacs
-  const spacing = Math.max(config.minLotWidth * 4, 200);
-  const numAccessRoads = Math.floor(canvasWidth / spacing);
+  // Generate adaptive road network based on property size and shape
+  const streetSpacing = config.standardLotDepth + rightOfWayWidth + 20; // Proper spacing for lots
+  const numResidentialStreets = Math.floor((canvasHeight - margin * 2 - rightOfWayWidth) / streetSpacing);
   
-  for (let i = 1; i < numAccessRoads; i++) {
-    const x = (canvasWidth / numAccessRoads) * i;
+  for (let i = 0; i < numResidentialStreets; i++) {
+    const streetY = margin + (i + 1) * streetSpacing;
     
-    // Upper branch ending in cul-de-sac
-    const upperLength = canvasHeight * 0.4;
+    // Skip if too close to main collector
+    if (Math.abs(streetY - mainRoadY) < 80) continue;
+    
+    // Residential street with cul-de-sac
+    const streetLength = canvasWidth * 0.6;
+    const streetId = `residential_${i}`;
+    
+    // Main residential street segment
     roads.push({
-      id: `access_upper_${i}`,
-      x1: x,
-      y1: canvasHeight * 0.5,
-      x2: x,
-      y2: canvasHeight * 0.5 - upperLength,
-      width: roadWidth,
-      type: 'access',
-      length: upperLength,
+      id: streetId,
+      x1: canvasWidth * 0.15,
+      y1: streetY,
+      x2: canvasWidth * 0.15 + streetLength,
+      y2: streetY,
+      width: rightOfWayWidth,
+      pavementWidth: pavementWidth,
+      type: 'residential',
+      length: streetLength,
       connectedLots: [],
       isDeadEnd: false
     });
     
-    // Cul-de-sac at end of upper branch
+    // Cul-de-sac at end with proper 80' turnaround
+    const culDeSacCenterX = canvasWidth * 0.15 + streetLength;
     roads.push({
-      id: `cul_de_sac_upper_${i}`,
-      x1: x,
-      y1: canvasHeight * 0.5 - upperLength,
-      x2: x,
-      y2: canvasHeight * 0.5 - upperLength,
-      width: roadWidth * 2, // Cul-de-sac diameter
-      type: 'access',
-      length: Math.PI * roadWidth, // Circumference
+      id: `cul_de_sac_${i}`,
+      x1: culDeSacCenterX,
+      y1: streetY,
+      x2: culDeSacCenterX,
+      y2: streetY,
+      width: culDeSacRadius * 2, // 80' diameter
+      pavementWidth: culDeSacRadius * 2,
+      type: 'cul_de_sac',
+      length: Math.PI * culDeSacRadius * 2, // Circumference
+      turnaroundRadius: culDeSacRadius,
       connectedLots: [],
       isDeadEnd: true
     });
     
-    // Lower branch ending in cul-de-sac
-    const lowerLength = canvasHeight * 0.4;
-    roads.push({
-      id: `access_lower_${i}`,
-      x1: x,
-      y1: canvasHeight * 0.5,
-      x2: x,
-      y2: canvasHeight * 0.5 + lowerLength,
-      width: roadWidth,
-      type: 'access',
-      length: lowerLength,
-      connectedLots: [],
-      isDeadEnd: false
-    });
-    
-    // Cul-de-sac at end of lower branch
-    roads.push({
-      id: `cul_de_sac_lower_${i}`,
-      x1: x,
-      y1: canvasHeight * 0.5 + lowerLength,
-      x2: x,
-      y2: canvasHeight * 0.5 + lowerLength,
-      width: roadWidth * 2,
-      type: 'access',
-      length: Math.PI * roadWidth,
-      connectedLots: [],
-      isDeadEnd: true
-    });
+    // Connector from main collector to residential street
+    if (i < 2) { // Only connect first 2 streets to avoid overcrowding
+      roads.push({
+        id: `connector_${i}`,
+        x1: canvasWidth * 0.6,
+        y1: mainRoadY,
+        x2: canvasWidth * 0.15,
+        y2: streetY,
+        width: rightOfWayWidth,
+        pavementWidth: pavementWidth,
+        type: 'connector',
+        length: Math.sqrt(Math.pow(canvasWidth * 0.45, 2) + Math.pow(Math.abs(streetY - mainRoadY), 2)),
+        connectedLots: [],
+        isDeadEnd: false
+      });
+    }
   }
   
   return roads;
@@ -166,113 +174,194 @@ function generateRoadNetwork(config) {
 
 function generateLots(config, roads, unbuildableZones) {
   const lots = [];
-  const { canvasWidth, canvasHeight, minLotSize, minLotWidth, minLotDepth, frontSetback } = config;
+  const { canvasWidth, canvasHeight, minLotSize, standardLotWidth, standardLotDepth, frontSetback, sideSetback, rearSetback } = config;
+  let lotCounter = 1;
   
-  // Generate lot candidates around roads
+  // Generate lots along residential roads
   for (const road of roads) {
-    if (road.type === 'access' && !road.isDeadEnd) {
-      // Generate lots along access roads
-      const isVerticalRoad = Math.abs(road.x2 - road.x1) < 10;
+    if (road.type === 'residential' && !road.isDeadEnd) {
+      // Generate lots on both sides of horizontal residential roads
+      const isHorizontalRoad = Math.abs(road.y2 - road.y1) < 10;
       
-      if (isVerticalRoad) {
-        // Lots on both sides of vertical road
-        const lotWidth = Math.max(minLotWidth, 80);
-        const lotDepth = Math.max(minLotDepth, 120);
-        const numLots = Math.floor((road.length - 100) / lotDepth); // Leave space at intersections
+      if (isHorizontalRoad) {
+        const lotSpacing = standardLotWidth;
+        const numLots = Math.floor((road.length - 100) / lotSpacing); // Leave space at intersections
         
         for (let i = 0; i < numLots; i++) {
-          const y = Math.min(road.y1, road.y2) + 50 + (i * lotDepth);
+          const lotX = road.x1 + 50 + (i * lotSpacing); // Start 50ft from road start
           
-          // Left side lots
-          const leftLot = {
-            id: `lot_${road.id}_left_${i}`,
-            x: road.x1 - frontSetback - lotWidth,
-            y: y,
-            width: lotWidth,
-            height: lotDepth,
+          // North side lots (above road)
+          const northLot = {
+            id: `lot_${lotCounter}`,
+            lotNumber: lotCounter,
+            x: lotX,
+            y: road.y1 - frontSetback - standardLotDepth,
+            width: standardLotWidth,
+            height: standardLotDepth,
             orientation: 'horizontal',
-            area: lotWidth * lotDepth,
+            area: standardLotWidth * standardLotDepth,
             accessRoadId: road.id,
-            frontage: lotWidth,
+            frontage: standardLotWidth,
             isValid: true,
+            setbacks: {
+              front: frontSetback,
+              rear: rearSetback,
+              side: sideSetback
+            },
+            houseFootprint: generateHouseFootprint(lotX, road.y1 - frontSetback - standardLotDepth, standardLotWidth, standardLotDepth, frontSetback, rearSetback, sideSetback),
             constraints: {
-              sizeCompliant: (lotWidth * lotDepth) >= minLotSize,
+              sizeCompliant: (standardLotWidth * standardLotDepth) >= minLotSize,
               setbackCompliant: true,
               accessCompliant: true,
               slopeCompliant: true
             }
           };
           
-          // Right side lots
-          const rightLot = {
-            id: `lot_${road.id}_right_${i}`,
-            x: road.x1 + frontSetback,
-            y: y,
-            width: lotWidth,
-            height: lotDepth,
-            orientation: 'horizontal',
-            area: lotWidth * lotDepth,
-            accessRoadId: road.id,
-            frontage: lotWidth,
-            isValid: true,
-            constraints: {
-              sizeCompliant: (lotWidth * lotDepth) >= minLotSize,
-              setbackCompliant: true,
-              accessCompliant: true,
-              slopeCompliant: true
-            }
-          };
-          
-          // Check if lots fit within canvas and don't overlap unbuildable zones
-          if (isLotValid(leftLot, canvasWidth, canvasHeight, unbuildableZones)) {
-            lots.push(leftLot);
+          if (isLotValid(northLot, canvasWidth, canvasHeight, unbuildableZones)) {
+            lots.push(northLot);
+            lotCounter++;
           }
-          if (isLotValid(rightLot, canvasWidth, canvasHeight, unbuildableZones)) {
-            lots.push(rightLot);
+          
+          // South side lots (below road)
+          const southLot = {
+            id: `lot_${lotCounter}`,
+            lotNumber: lotCounter,
+            x: lotX,
+            y: road.y1 + frontSetback,
+            width: standardLotWidth,
+            height: standardLotDepth,
+            orientation: 'horizontal',
+            area: standardLotWidth * standardLotDepth,
+            accessRoadId: road.id,
+            frontage: standardLotWidth,
+            isValid: true,
+            setbacks: {
+              front: frontSetback,
+              rear: rearSetback,
+              side: sideSetback
+            },
+            houseFootprint: generateHouseFootprint(lotX, road.y1 + frontSetback, standardLotWidth, standardLotDepth, frontSetback, rearSetback, sideSetback),
+            constraints: {
+              sizeCompliant: (standardLotWidth * standardLotDepth) >= minLotSize,
+              setbackCompliant: true,
+              accessCompliant: true,
+              slopeCompliant: true
+            }
+          };
+          
+          if (isLotValid(southLot, canvasWidth, canvasHeight, unbuildableZones)) {
+            lots.push(southLot);
+            lotCounter++;
           }
         }
       }
     }
     
-    // Generate pie-shaped lots around cul-de-sacs
-    if (road.isDeadEnd && road.width > config.roadWidth) {
+    // Generate lots around cul-de-sacs with proper orientation
+    if (road.type === 'cul_de_sac' && road.isDeadEnd) {
       const centerX = road.x1;
       const centerY = road.y1;
-      const radius = road.width;
-      const numPieLots = 8; // 8 pie-shaped lots around cul-de-sac
+      const culDeSacRadius = road.turnaroundRadius || 40;
+      const numCulDeSacLots = 6; // 6 lots around cul-de-sac
       
-      for (let i = 0; i < numPieLots; i++) {
-        const angle = (i * 2 * Math.PI) / numPieLots;
-        const lotCenterX = centerX + Math.cos(angle) * (radius + 60);
-        const lotCenterY = centerY + Math.sin(angle) * (radius + 60);
+      for (let i = 0; i < numCulDeSacLots; i++) {
+        const angle = (i * 2 * Math.PI) / numCulDeSacLots;
+        const lotCenterX = centerX + Math.cos(angle) * (culDeSacRadius + 50);
+        const lotCenterY = centerY + Math.sin(angle) * (culDeSacRadius + 50);
         
-        const pieLot = {
-          id: `pie_lot_${road.id}_${i}`,
-          x: lotCenterX - 40,
-          y: lotCenterY - 50,
-          width: 80,
-          height: 100,
-          orientation: 'pie',
-          area: 8000, // Larger pie lots
+        // Create larger lots for cul-de-sac (typically premium lots)
+        const culDeSacLotWidth = 90;
+        const culDeSacLotDepth = 130;
+        const culDeSacLotArea = culDeSacLotWidth * culDeSacLotDepth;
+        
+        const culDeSacLot = {
+          id: `lot_${lotCounter}`,
+          lotNumber: lotCounter,
+          x: lotCenterX - culDeSacLotWidth / 2,
+          y: lotCenterY - culDeSacLotDepth / 2,
+          width: culDeSacLotWidth,
+          height: culDeSacLotDepth,
+          orientation: 'cul_de_sac',
+          area: culDeSacLotArea,
           accessRoadId: road.id,
-          frontage: 80,
+          frontage: culDeSacLotWidth,
           isValid: true,
+          setbacks: {
+            front: frontSetback,
+            rear: rearSetback,
+            side: sideSetback
+          },
+          houseFootprint: generateHouseFootprint(
+            lotCenterX - culDeSacLotWidth / 2, 
+            lotCenterY - culDeSacLotDepth / 2, 
+            culDeSacLotWidth, 
+            culDeSacLotDepth, 
+            frontSetback, 
+            rearSetback, 
+            sideSetback
+          ),
           constraints: {
-            sizeCompliant: true,
+            sizeCompliant: culDeSacLotArea >= minLotSize,
             setbackCompliant: true,
             accessCompliant: true,
             slopeCompliant: true
           }
         };
         
-        if (isLotValid(pieLot, canvasWidth, canvasHeight, unbuildableZones)) {
-          lots.push(pieLot);
+        if (isLotValid(culDeSacLot, canvasWidth, canvasHeight, unbuildableZones)) {
+          lots.push(culDeSacLot);
+          lotCounter++;
         }
       }
     }
   }
   
   return lots;
+}
+
+// Generate detention pond (10% of site area)
+function generateDetentionPond(config, lots, roads) {
+  const siteArea = config.canvasWidth * config.canvasHeight;
+  const detentionArea = siteArea * config.detentionPercent;
+  const detentionWidth = Math.sqrt(detentionArea * 1.5); // Rectangular pond
+  const detentionHeight = detentionArea / detentionWidth;
+  
+  // Position pond in lower right corner, away from lots and roads
+  const margin = 50;
+  const pondX = config.canvasWidth - detentionWidth - margin;
+  const pondY = config.canvasHeight - detentionHeight - margin;
+  
+  return {
+    type: 'detention_pond',
+    area: Math.round(detentionArea),
+    x: Math.round(pondX),
+    y: Math.round(pondY),
+    width: Math.round(detentionWidth),
+    height: Math.round(detentionHeight)
+  };
+}
+
+// Generate house footprint within lot respecting setbacks
+function generateHouseFootprint(lotX, lotY, lotWidth, lotHeight, frontSetback, rearSetback, sideSetback) {
+  const buildableWidth = lotWidth - (2 * sideSetback);
+  const buildableDepth = lotHeight - frontSetback - rearSetback;
+  
+  // Target ~1900 sf house
+  const targetArea = 1900;
+  const houseWidth = Math.min(buildableWidth, Math.sqrt(targetArea * 1.4)); // Slightly rectangular
+  const houseDepth = Math.min(buildableDepth, targetArea / houseWidth);
+  
+  // Center house within buildable area
+  const houseX = lotX + sideSetback + (buildableWidth - houseWidth) / 2;
+  const houseY = lotY + frontSetback + (buildableDepth - houseDepth) / 2;
+  
+  return {
+    area: Math.round(houseWidth * houseDepth),
+    x: Math.round(houseX),
+    y: Math.round(houseY),
+    width: Math.round(houseWidth),
+    height: Math.round(houseDepth)
+  };
 }
 
 function isLotValid(lot, canvasWidth, canvasHeight, unbuildableZones) {
@@ -425,83 +514,95 @@ serve(async (req) => {
     const base64Data = btoa(binary);
     console.log('Base64 conversion completed');
 
-    const analysisPrompt = `You are a professional civil engineer and subdivision planner. Analyze this survey and create a comprehensive subdivision design similar to professional plat drawings. Design an optimal subdivision layout with numbered lots, curved roads, and proper infrastructure.
+const analysisPrompt = `You are a professional civil engineer and subdivision planner. Analyze this survey document to extract the EXACT property boundaries and create a realistic subdivision design that follows modern engineering standards.
 
-**Design Requirements:**
-- Identify property boundaries, constraints, and existing features
-- Create numbered lots (1, 2, 3, etc.) with realistic dimensions
-- Design road network with curves and cul-de-sacs for maximum lot yield
-- Include detention pond(s) and stormwater management
-- Apply proper setbacks and engineering standards
+**Critical Requirements:**
+1. PROPERTY BOUNDARY ANALYSIS:
+   - Extract precise property boundary coordinates/vertices from the survey
+   - Identify exact dimensions, bearings, and lot lines
+   - Note any easements, setbacks, or restricted areas
+   - Calculate total acreage from boundary measurements
+
+2. ROAD NETWORK DESIGN:
+   - Use 50' Right of Way with 24' pavement width
+   - Include cul-de-sacs with 80' turnaround radius
+   - Design looped roads or T-style connectors for efficiency
+   - Minimize road length while maximizing lot access
+
+3. LOT DESIGN STANDARDS:
+   - Minimum 10,000 sf lot area
+   - Setbacks: 25' front, 15' rear, 10' sides
+   - Front-loaded lots facing roads
+   - Avoid irregular "triangle sliver" lots
+   - Rectangular lots preferred (80'x125' typical)
+
+4. INFRASTRUCTURE:
+   - Detention pond = 10% of total site area
+   - House footprints ~1900 sf rectangles within lots
+   - Proper drainage and utilities consideration
 
 **Output JSON Format:**
 {
   "siteData": {
     "totalAcres": number,
-    "propertyWidth": number (in feet),
-    "propertyDepth": number (in feet),
-    "boundaries": "detailed boundary description with dimensions"
-  },
-  "subdivisionDesign": {
-    "totalLots": number,
-    "lots": [
-      {
-        "lotNumber": number,
-        "area": number (square feet),
-        "width": number (feet),
-        "depth": number (feet),
-        "x": number (position from left),
-        "y": number (position from top),
-        "frontage": number (street frontage in feet),
-        "shape": "rectangular" | "irregular" | "pie-shaped"
-      }
+    "propertyWidth": number,
+    "propertyDepth": number,
+    "boundaryVertices": [
+      {"x": number, "y": number, "bearing": "string", "distance": number}
     ],
+    "constraints": ["list existing features, easements, utilities"],
+    "topography": "flat/sloped/mixed with elevation notes"
+  },
+  "roadNetwork": {
+    "rightOfWayWidth": 50,
+    "pavementWidth": 24,
     "roads": [
       {
-        "name": "string (e.g., 'Main Street', 'Cul-de-sac A')",
-        "type": "main" | "cul-de-sac" | "connector",
-        "startX": number,
-        "startY": number,
-        "endX": number,
-        "endY": number,
-        "width": number (feet),
-        "length": number (feet),
-        "isCurved": boolean,
-        "centerX": number (if curved),
-        "centerY": number (if curved),
-        "radius": number (if curved)
-      }
-    ],
-    "infrastructure": [
-      {
-        "type": "detention_pond" | "stormwater" | "entrance",
-        "x": number,
-        "y": number,
+        "id": "string",
+        "type": "main_collector" | "residential" | "cul_de_sac",
+        "startX": number, "startY": number,
+        "endX": number, "endY": number,
         "width": number,
-        "height": number,
-        "area": number (square feet)
+        "length": number,
+        "turnaroundRadius": number (if cul-de-sac)
       }
     ]
   },
+  "lots": [
+    {
+      "lotNumber": number,
+      "area": number (min 10000),
+      "width": number, "height": number,
+      "x": number, "y": number,
+      "frontage": number,
+      "accessRoad": "string",
+      "setbacks": {"front": 25, "rear": 15, "side": 10},
+      "houseFootprint": {
+        "area": 1900,
+        "x": number, "y": number,
+        "width": number, "height": number
+      }
+    }
+  ],
+  "infrastructure": [
+    {
+      "type": "detention_pond",
+      "area": number (10% of site),
+      "x": number, "y": number,
+      "width": number, "height": number
+    }
+  ],
   "statistics": {
     "totalLots": number,
-    "averageLotSize": number (square feet),
-    "totalRoadLength": number (feet),
-    "detentionArea": number (square feet),
-    "openSpace": number (acres),
-    "developedArea": number (acres),
-    "lotYield": number (lots per acre),
-    "efficiency": number (percentage of usable land)
-  },
-  "constraints": ["identified constraints"],
-  "setbacks": {
-    "front": number (feet),
-    "rear": number (feet),
-    "side": number (feet)
+    "averageLotSize": number,
+    "totalRoadLength": number,
+    "detentionArea": number,
+    "buildableArea": number,
+    "efficiency": number
   }
 }
 
-Create a realistic subdivision design optimized for maximum lot yield while meeting all engineering and zoning requirements.`;
+Focus on creating a REALISTIC subdivision layout that would pass engineering review and zoning approval.`;
 
     console.log('Sending request to OpenAI...');
     const response = await fetch('https://api.openai.com/v1/chat/completions', {

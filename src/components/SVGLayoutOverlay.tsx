@@ -468,37 +468,91 @@ export const SVGLayoutOverlay: React.FC<SVGLayoutOverlayProps> = ({
               {/* Render actual generated lots */}
               {showLots && analysisData?.layoutSolution?.lots && analysisData.layoutSolution.lots.map((lot: any, index: number) => (
                 <g key={`generated-lot-${index}`}>
+                  {/* Lot boundary */}
                   <rect
                     x={lot.x}
                     y={lot.y}
                     width={lot.width}
                     height={lot.height}
-                    fill={lot.orientation === 'pie' ? 'rgba(147, 197, 114, 0.4)' : 'rgba(74, 144, 226, 0.3)'}
+                    fill={lot.orientation === 'cul_de_sac' ? 'rgba(34, 197, 94, 0.2)' : 'rgba(59, 130, 246, 0.15)'}
                     fillOpacity={lotOpacity}
-                    stroke={lot.orientation === 'pie' ? '#93c572' : '#4a90e2'}
-                    strokeWidth="1"
+                    stroke={lot.orientation === 'cul_de_sac' ? '#22c55e' : '#3b82f6'}
+                    strokeWidth="1.5"
                   />
+                  
+                  {/* House footprint if available */}
+                  {lot.houseFootprint && (
+                    <rect
+                      x={lot.houseFootprint.x}
+                      y={lot.houseFootprint.y}
+                      width={lot.houseFootprint.width}
+                      height={lot.houseFootprint.height}
+                      fill="rgba(75, 85, 99, 0.7)"
+                      stroke="#374151"
+                      strokeWidth="1"
+                    />
+                  )}
+                  
+                  {/* Lot number */}
                   <text
                     x={lot.x + lot.width / 2}
-                    y={lot.y + lot.height / 2}
+                    y={lot.y + 14}
                     textAnchor="middle"
-                    fontSize="10"
-                    fill="#333"
-                    dy="0.3em"
+                    fontSize="12"
+                    fill="#1e40af"
                     fontWeight="bold"
                   >
-                    {index + 1}
+                    {lot.lotNumber || index + 1}
                   </text>
+                  
+                  {/* Lot area */}
                   <text
                     x={lot.x + lot.width / 2}
-                    y={lot.y + lot.height / 2 + 12}
+                    y={lot.y + lot.height - 8}
                     textAnchor="middle"
-                    fontSize="8"
-                    fill="#666"
-                    dy="0.3em"
+                    fontSize="9"
+                    fill="#6b7280"
                   >
-                    {Math.round(lot.area).toLocaleString()} SF
+                    {Math.round(lot.area).toLocaleString()} sf
                   </text>
+                </g>
+              ))}
+
+              {/* Enhanced Layout Solution Infrastructure */}
+              {analysisData?.layoutSolution?.infrastructure && analysisData.layoutSolution.infrastructure.map((infra: any, index: number) => (
+                <g key={`layout-infrastructure-${index}`}>
+                  {infra.type === 'detention_pond' && (
+                    <>
+                      <ellipse
+                        cx={infra.x + infra.width / 2}
+                        cy={infra.y + infra.height / 2}
+                        rx={infra.width / 2}
+                        ry={infra.height / 2}
+                        fill="rgba(59, 130, 246, 0.5)"
+                        stroke="#2563eb"
+                        strokeWidth="2"
+                      />
+                      <text
+                        x={infra.x + infra.width / 2}
+                        y={infra.y + infra.height / 2 - 5}
+                        textAnchor="middle"
+                        fontSize="10"
+                        fill="#1e40af"
+                        fontWeight="bold"
+                      >
+                        DETENTION
+                      </text>
+                      <text
+                        x={infra.x + infra.width / 2}
+                        y={infra.y + infra.height / 2 + 8}
+                        textAnchor="middle"
+                        fontSize="8"
+                        fill="#1e40af"
+                      >
+                        {Math.round(infra.area).toLocaleString()} SF
+                      </text>
+                    </>
+                  )}
                 </g>
               ))}
 
