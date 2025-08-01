@@ -109,9 +109,17 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
   const exportLayout = async (format: 'pdf' | 'png' | 'svg') => {
     setLoading(true);
     try {
-      const svgElement = document.getElementById('layout-svg');
+      // Try to find the SVG element from different tabs
+      let svgElement = document.getElementById('layout-svg') || 
+                      document.getElementById('enhanced-layout-svg');
+      
       if (!svgElement) {
-        throw new Error('Layout not found');
+        toast({
+          title: "Export Failed",
+          description: "Please switch to the 'Layout View' tab first to enable export functionality.",
+          variant: "destructive"
+        });
+        return;
       }
 
       if (format === 'svg') {
@@ -121,28 +129,28 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
         const url = URL.createObjectURL(blob);
 
         const link = document.createElement('a');
-        link.download = `layout-${projectId}.svg`;
+        link.download = `${projectData?.name || 'layout'}-${projectId}.svg`;
         link.href = url;
         link.click();
 
         URL.revokeObjectURL(url);
+        
+        toast({
+          title: "Export Complete",
+          description: `Layout exported as SVG`
+        });
       } else {
-        // For PNG/PDF, we'd need additional libraries like html2canvas or jsPDF
         toast({
           title: "Export Format",
           description: `${format.toUpperCase()} export functionality will be available soon. SVG export is available now.`
         });
         return;
       }
-
-      toast({
-        title: "Export Complete",
-        description: `Layout exported as ${format.toUpperCase()}`
-      });
     } catch (error) {
+      console.error('Export error:', error);
       toast({
         title: "Export Failed",
-        description: "Unable to export layout",
+        description: "Unable to export layout. Please try switching to the Layout View tab first.",
         variant: "destructive"
       });
     } finally {
@@ -154,9 +162,17 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
   const exportAnnotatedSVG = async () => {
     setLoading(true);
     try {
-      const svgElement = document.getElementById('layout-svg');
+      // Try to find the SVG element from different tabs
+      let svgElement = document.getElementById('layout-svg') || 
+                      document.getElementById('enhanced-layout-svg');
+      
       if (!svgElement) {
-        throw new Error('Layout not found');
+        toast({
+          title: "Export Failed",
+          description: "Please switch to the 'Layout View' tab first to enable export functionality.",
+          variant: "destructive"
+        });
+        return;
       }
 
       // Clone the SVG and add annotations
@@ -165,11 +181,11 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
       // Add title and project info
       const titleGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       titleGroup.innerHTML = `
-        <rect x="20" y="10" width="860" height="60" fill="white" stroke="#333" stroke-width="2"/>
-        <text x="450" y="30" text-anchor="middle" font-size="16" font-weight="bold" fill="#333">
+        <rect x="20" y="10" width="760" height="60" fill="white" stroke="#333" stroke-width="2"/>
+        <text x="400" y="30" text-anchor="middle" font-size="16" font-weight="bold" fill="#333">
           ${projectData?.name || 'Subdivision Layout'}
         </text>
-        <text x="450" y="50" text-anchor="middle" font-size="12" fill="#666">
+        <text x="400" y="50" text-anchor="middle" font-size="12" fill="#666">
           ${summary.totalLots} Lots | ${summary.totalAcreage} Acres | Generated: ${new Date().toLocaleDateString()}
         </text>
       `;
@@ -181,20 +197,21 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
       const url = URL.createObjectURL(blob);
 
       const link = document.createElement('a');
-      link.download = `annotated-layout-${projectId}.svg`;
+      link.download = `${projectData?.name || 'layout'}-annotated-${projectId}.svg`;
       link.href = url;
       link.click();
 
       URL.revokeObjectURL(url);
-      
+
       toast({
-        title: "Annotated Export Complete",
-        description: "Layout exported with project annotations"
+        title: "Export Complete",
+        description: "Annotated layout exported as SVG"
       });
     } catch (error) {
+      console.error('Annotated export error:', error);
       toast({
         title: "Export Failed",
-        description: "Unable to export annotated layout",
+        description: "Unable to export annotated layout. Please switch to the 'Layout View' tab first.",
         variant: "destructive"
       });
     } finally {
