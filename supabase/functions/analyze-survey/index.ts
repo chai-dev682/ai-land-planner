@@ -628,8 +628,9 @@ Focus on creating a REALISTIC subdivision layout that would pass engineering rev
             ]
           }
         ],
-        max_tokens: 2000,
-        temperature: 0.1
+        max_tokens: 3000,
+        temperature: 0.1,
+        response_format: { type: "json_object" }
       }),
     });
 
@@ -677,11 +678,33 @@ Focus on creating a REALISTIC subdivision layout that would pass engineering rev
         .trim();
       
       console.log('Extracted JSON text:', jsonText.substring(0, 200) + '...');
+      
+      // Try to parse the JSON
       analysisData = JSON.parse(jsonText);
+      
     } catch (parseError) {
       console.error('JSON parsing error:', parseError);
-      console.error('Raw AI response:', analysisContent);
-      throw new Error('Failed to parse AI analysis results');
+      console.log('Full AI response for debugging:', analysisContent);
+      
+      // If JSON parsing fails, create a fallback response
+      analysisData = {
+        siteData: {
+          totalAcres: 5.0,
+          boundaries: "Unable to extract precise boundaries from survey"
+        },
+        constraints: ["Manual review required"],
+        slopes: { averageSlope: 0, maxSlope: 0, slopeAreas: [] },
+        buffers: { waterBuffers: 0, roadBuffers: 25, utilityBuffers: 10, other: [] },
+        elevation: { highestPoint: 0, lowestPoint: 0, elevationChange: 0, floodZone: "None" },
+        zoningRecommendations: {
+          minimumLotSize: 10000,
+          suggestedSetbacks: { front: 25, rear: 20, side: 10 },
+          maxDensity: 4,
+          recommendedInfrastructure: []
+        },
+        analysisSource: "fallback_due_to_parse_error",
+        error: "AI response could not be parsed as JSON. Response: " + analysisContent.substring(0, 500)
+      };
     }
 
     console.log('Starting subdivision layout generation...');
