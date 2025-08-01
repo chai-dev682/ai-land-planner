@@ -211,29 +211,166 @@ export const LayoutViewTab: React.FC<LayoutViewTabProps> = ({
                     className="w-full h-full border rounded"
                     style={{ minHeight: '600px' }}
                   >
-                    {/* Base layout */}
-                    <SVGLayoutOverlay
-                      analysisData={analysisData}
-                      surveyImageUrl={surveyImageUrl}
-                    />
-                    
-                    {/* Enhanced curved roads overlay */}
-                    {overlays.curvedRoads && (
-                      <g className="curved-roads-enhanced">
-                        {/* Placeholder curved roads implementation */}
-                        <text x="20" y="580" fontSize="10" fill="#666" fontStyle="italic">
-                          🔄 Enhanced curved roads: Coming soon with proper geometry
-                        </text>
-                      </g>
+                    {/* Survey overlay background */}
+                    {overlays.surveyOverlay && surveyImageUrl && (
+                      <defs>
+                        <pattern id="survey-bg" patternUnits="userSpaceOnUse" width="800" height="600">
+                          <image
+                            href={surveyImageUrl}
+                            x="0"
+                            y="0"
+                            width="800"
+                            height="600"
+                            opacity="0.6"
+                            preserveAspectRatio="xMidYMid slice"
+                          />
+                        </pattern>
+                      </defs>
                     )}
-                    
-                    {/* Enhanced detention zones overlay */}
-                    {overlays.detentionZones && (
-                      <g className="detention-zones-enhanced">
-                        {/* Placeholder detention zones implementation */}
-                        <text x="20" y="560" fontSize="10" fill="#666" fontStyle="italic">
-                          🔄 Enhanced detention zones: Coming soon with stormwater calculations
-                        </text>
+
+                    {overlays.surveyOverlay && surveyImageUrl && (
+                      <rect width="800" height="600" fill="url(#survey-bg)" />
+                    )}
+
+                    {/* Property boundary */}
+                    {overlays.propertyBoundary && (
+                      <rect
+                        x="10"
+                        y="10"
+                        width="780"
+                        height="580"
+                        fill="none"
+                        stroke="#dc2626"
+                        strokeWidth="3"
+                        strokeDasharray="15,10"
+                      />
+                    )}
+
+                    {/* Setback boundaries */}
+                    {overlays.setbackBoundaries && (
+                      <rect
+                        x="35"
+                        y="35"
+                        width="730"
+                        height="530"
+                        fill="none"
+                        stroke="#f59e0b"
+                        strokeWidth="2"
+                        strokeDasharray="5,5"
+                        opacity="0.8"
+                      />
+                    )}
+
+                    {/* Roads */}
+                    {overlays.roads && analysisData?.layoutSolution?.roads && analysisData.layoutSolution.roads.map((road: any, index: number) => {
+                      if (road.isDeadEnd && road.width > 30) {
+                        // Render cul-de-sac as circle
+                        return (
+                          <g key={`road-${index}`}>
+                            <circle
+                              cx={road.x2}
+                              cy={road.y2}
+                              r={road.width / 2}
+                              fill="rgba(100, 100, 100, 0.8)"
+                              stroke="#666"
+                              strokeWidth="2"
+                            />
+                            {overlays.culDeSacs && (
+                              <text
+                                x={road.x2}
+                                y={road.y2}
+                                textAnchor="middle"
+                                fontSize="8"
+                                fill="white"
+                                fontWeight="bold"
+                              >
+                                CUL-DE-SAC
+                              </text>
+                            )}
+                          </g>
+                        );
+                      } else {
+                        // Render regular road as line
+                        return (
+                          <line
+                            key={`road-${index}`}
+                            x1={road.x1}
+                            y1={road.y1}
+                            x2={road.x2}
+                            y2={road.y2}
+                            stroke="#666"
+                            strokeWidth={road.width}
+                            strokeLinecap="round"
+                          />
+                        );
+                      }
+                    })}
+
+                    {/* Lots */}
+                    {overlays.lotBoundaries && analysisData?.layoutSolution?.lots && analysisData.layoutSolution.lots.map((lot: any, index: number) => (
+                      <g key={`lot-${index}`}>
+                        {/* Lot boundary */}
+                        <rect
+                          x={lot.x}
+                          y={lot.y}
+                          width={lot.width}
+                          height={lot.height}
+                          fill={lot.orientation === 'pie' ? 'rgba(34, 197, 94, 0.2)' : 'rgba(59, 130, 246, 0.15)'}
+                          stroke={lot.orientation === 'pie' ? '#22c55e' : '#3b82f6'}
+                          strokeWidth="1.5"
+                        />
+                        
+                        {/* Lot numbers */}
+                        {overlays.lotNumbers && (
+                          <text
+                            x={lot.x + lot.width / 2}
+                            y={lot.y + 14}
+                            textAnchor="middle"
+                            fontSize="12"
+                            fill="#1e40af"
+                            fontWeight="bold"
+                          >
+                            {index + 1}
+                          </text>
+                        )}
+                        
+                        {/* House footprints */}
+                        {overlays.houseFootprints && (
+                          <rect
+                            x={lot.x + 10}
+                            y={lot.y + 25}
+                            width={lot.width - 20}
+                            height={lot.height - 45}
+                            fill="rgba(75, 85, 99, 0.7)"
+                            stroke="#374151"
+                            strokeWidth="1"
+                          />
+                        )}
+                      </g>
+                    ))}
+
+                    {/* Detention area */}
+                    {overlays.detentionArea && analysisData?.layoutSolution?.detentionArea && (
+                      <ellipse
+                        cx="400"
+                        cy="300"
+                        rx="60"
+                        ry="40"
+                        fill="rgba(59, 130, 246, 0.4)"
+                        stroke="#2563eb"
+                        strokeWidth="2"
+                      />
+                    )}
+
+                    {/* Utilities */}
+                    {overlays.utilities && (
+                      <g>
+                        <line x1="50" y1="550" x2="750" y2="550" stroke="#3b82f6" strokeWidth="3" strokeDasharray="10,5" opacity="0.7" />
+                        <line x1="50" y1="570" x2="750" y2="570" stroke="#8b5cf6" strokeWidth="3" strokeDasharray="10,5" opacity="0.7" />
+                        <line x1="50" y1="590" x2="750" y2="590" stroke="#f59e0b" strokeWidth="3" strokeDasharray="10,5" opacity="0.7" />
+                        <text x="760" y="555" fontSize="8" fill="#3b82f6">WATER</text>
+                        <text x="760" y="575" fontSize="8" fill="#8b5cf6">SEWER</text>
+                        <text x="760" y="595" fontSize="8" fill="#f59e0b">ELECTRIC</text>
                       </g>
                     )}
                   </svg>
