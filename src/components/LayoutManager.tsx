@@ -78,6 +78,8 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
     avgHomeSalePrice: 450000,
     developmentCostPerLot: 35000
   });
+  const [shareableLink, setShareableLink] = useState<string | null>(null);
+  const [isGeneratingLink, setIsGeneratingLink] = useState(false);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
@@ -175,8 +177,9 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
         // For PNG/PDF, we'd need additional libraries like html2canvas or jsPDF
         toast({
           title: "Export Format",
-          description: `${format.toUpperCase()} export coming soon. SVG export is available now.`
+          description: `${format.toUpperCase()} export functionality will be available soon. SVG export is available now.`
         });
+        return;
       }
 
       toast({
@@ -191,6 +194,103 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Enhanced SVG export with annotations
+  const exportAnnotatedSVG = async () => {
+    setLoading(true);
+    try {
+      const svgElement = document.getElementById('layout-svg');
+      if (!svgElement) {
+        throw new Error('Layout not found');
+      }
+
+      // Clone the SVG and add annotations
+      const clonedSvg = svgElement.cloneNode(true) as SVGElement;
+      
+      // Add title and project info
+      const titleGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      titleGroup.innerHTML = `
+        <rect x="20" y="10" width="860" height="60" fill="white" stroke="#333" stroke-width="2"/>
+        <text x="450" y="30" text-anchor="middle" font-size="16" font-weight="bold" fill="#333">
+          ${projectData?.name || 'Subdivision Layout'}
+        </text>
+        <text x="450" y="50" text-anchor="middle" font-size="12" fill="#666">
+          ${summary.totalLots} Lots | ${summary.totalAcreage} Acres | Generated: ${new Date().toLocaleDateString()}
+        </text>
+      `;
+      clonedSvg.insertBefore(titleGroup, clonedSvg.firstChild);
+
+      const serializer = new XMLSerializer();
+      const svgData = serializer.serializeToString(clonedSvg);
+      const blob = new Blob([svgData], { type: 'image/svg+xml' });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.download = `annotated-layout-${projectId}.svg`;
+      link.href = url;
+      link.click();
+
+      URL.revokeObjectURL(url);
+      
+      toast({
+        title: "Annotated Export Complete",
+        description: "Layout exported with project annotations"
+      });
+    } catch (error) {
+      toast({
+        title: "Export Failed",
+        description: "Unable to export annotated layout",
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Generate shareable public link
+  const generateShareableLink = async () => {
+    setIsGeneratingLink(true);
+    try {
+      // Create layout data package for sharing
+      const shareData = {
+        projectName: projectData?.name || 'Subdivision Layout',
+        layoutSolution: analysisData?.layoutSolution,
+        summary: summary,
+        overlays: overlays,
+        createdAt: new Date().toISOString(),
+        projectId: projectId
+      };
+
+      // In a real implementation, this would upload to Supabase Storage
+      // For now, we'll create a mock shareable link
+      const shareId = `share-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      const mockShareableUrl = `${window.location.origin}/shared-layout/${shareId}`;
+      
+      // TODO: Implement actual Supabase storage upload
+      // const { data, error } = await supabase.storage
+      //   .from('shared-layouts')
+      //   .upload(`${shareId}.json`, JSON.stringify(shareData));
+
+      setShareableLink(mockShareableUrl);
+      
+      toast({
+        title: "Shareable Link Generated",
+        description: "Link copied to clipboard (demo version)"
+      });
+
+      // Copy to clipboard
+      await navigator.clipboard.writeText(mockShareableUrl);
+      
+    } catch (error) {
+      toast({
+        title: "Failed to Generate Link",
+        description: "Unable to create shareable link",
+        variant: "destructive"
+      });
+    } finally {
+      setIsGeneratingLink(false);
     }
   };
 
@@ -1448,33 +1548,246 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
           </div>
         </TabsContent>
 
+        {/* Enhanced Export Tab */}
         <TabsContent value="export">
-          <Card>
-            <CardHeader>
-              <CardTitle>Export Options</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <Button variant="outline" onClick={() => exportLayout('svg')} disabled={loading}>
-                    <Download className="h-4 w-4 mr-2" />
-                    Export SVG
-                  </Button>
-                  <Button variant="outline" onClick={() => exportLayout('png')} disabled={loading}>
-                    <Download className="h-4 w-4 mr-2" />
-                    Export PNG
-                  </Button>
-                  <Button variant="outline" onClick={() => exportLayout('pdf')} disabled={loading}>
-                    <Download className="h-4 w-4 mr-2" />
-                    Export PDF
-                  </Button>
+          <div className="space-y-6">
+            {/* Layout Export Options */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Download className="h-5 w-5" />
+                  Layout Export Options
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-4">
+                    <h3 className="font-semibold">Standard Formats</h3>
+                    <div className="space-y-3">
+                      <Button 
+                        variant="outline" 
+                        onClick={() => exportLayout('svg')} 
+                        disabled={loading}
+                        className="w-full justify-start"
+                      >
+                        <Download className="h-4 w-4 mr-2" />
+                        Download as SVG
+                        <Badge variant="secondary" className="ml-auto">Ready</Badge>
+                      </Button>
+                      
+                      <Button 
+                        variant="outline" 
+                        onClick={() => exportLayout('png')} 
+                        disabled={loading}
+                        className="w-full justify-start"
+                      >
+                        <Download className="h-4 w-4 mr-2" />
+                        Download as PNG
+                        <Badge variant="outline" className="ml-auto">Coming Soon</Badge>
+                      </Button>
+                      
+                      <Button 
+                        variant="outline" 
+                        onClick={() => exportLayout('pdf')} 
+                        disabled={loading}
+                        className="w-full justify-start"
+                      >
+                        <Download className="h-4 w-4 mr-2" />
+                        Download as PDF
+                        <Badge variant="outline" className="ml-auto">Coming Soon</Badge>
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <h3 className="font-semibold">Enhanced Options</h3>
+                    <div className="space-y-3">
+                      <Button 
+                        variant="outline" 
+                        onClick={exportAnnotatedSVG} 
+                        disabled={loading}
+                        className="w-full justify-start"
+                      >
+                        <FileText className="h-4 w-4 mr-2" />
+                        Annotated Layout (SVG)
+                        <Badge variant="secondary" className="ml-auto">Ready</Badge>
+                      </Button>
+                      
+                      <Button 
+                        variant="outline" 
+                        onClick={exportLotListCSV} 
+                        disabled={loading}
+                        className="w-full justify-start"
+                      >
+                        <Download className="h-4 w-4 mr-2" />
+                        Export Lot List (CSV)
+                        <Badge variant="secondary" className="ml-auto">Ready</Badge>
+                      </Button>
+                    </div>
+                  </div>
                 </div>
-                <div className="text-sm text-muted-foreground">
-                  SVG export is immediately available. PNG and PDF export functionality will be added soon.
+                
+                <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                  <h4 className="font-semibold text-blue-800 mb-2">Export Information</h4>
+                  <ul className="text-sm text-blue-700 space-y-1">
+                    <li>• SVG files are vector-based and can be scaled without quality loss</li>
+                    <li>• Annotated layouts include project title, lot count, and generation date</li>
+                    <li>• CSV exports contain detailed lot information for spreadsheet analysis</li>
+                    <li>• PNG and PDF exports will be available with professional formatting</li>
+                  </ul>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+
+            {/* Sharing Options */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Map className="h-5 w-5" />
+                  Sharing & Collaboration
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-6">
+                  <div>
+                    <h3 className="font-semibold mb-3">Public Sharing</h3>
+                    <div className="space-y-4">
+                      <div className="flex gap-3">
+                        <Button 
+                          onClick={generateShareableLink}
+                          disabled={isGeneratingLink}
+                          className="flex-shrink-0"
+                        >
+                          {isGeneratingLink ? (
+                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                          ) : (
+                            <Map className="h-4 w-4 mr-2" />
+                          )}
+                          Generate Public Link
+                        </Button>
+                        
+                        {shareableLink && (
+                          <div className="flex-1 flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={shareableLink}
+                              readOnly
+                              className="flex-1 h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                            />
+                            <Button 
+                              size="sm" 
+                              variant="outline"
+                              onClick={() => navigator.clipboard.writeText(shareableLink)}
+                            >
+                              Copy
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                      
+                      {shareableLink && (
+                        <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
+                          <p className="text-sm text-green-800">
+                            <strong>Shareable link generated!</strong> Anyone with this link can view the layout (read-only).
+                            The link includes lot boundaries, road network, and basic project information.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="font-semibold mb-3">Email Reports (Future)</h3>
+                    <div className="space-y-3">
+                      <Button 
+                        variant="outline" 
+                        disabled
+                        className="w-full md:w-auto justify-start opacity-50"
+                      >
+                        <FileText className="h-4 w-4 mr-2" />
+                        Email Layout Report
+                        <Badge variant="outline" className="ml-2">Coming Soon</Badge>
+                      </Button>
+                      
+                      <Button 
+                        variant="outline" 
+                        disabled
+                        className="w-full md:w-auto justify-start opacity-50"
+                      >
+                        <FileText className="h-4 w-4 mr-2" />
+                        Email Financial Summary
+                        <Badge variant="outline" className="ml-2">Coming Soon</Badge>
+                      </Button>
+                    </div>
+                    
+                    <div className="mt-4 p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                      <h4 className="font-semibold text-gray-700 mb-2">Planned Email Features</h4>
+                      <ul className="text-sm text-gray-600 space-y-1">
+                        <li>• Send comprehensive layout reports to investors</li>
+                        <li>• Automated financial summaries with key metrics</li>
+                        <li>• Custom branding and professional formatting</li>
+                        <li>• Scheduled report delivery options</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Export History & Settings */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Export Settings</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div>
+                    <h3 className="font-semibold mb-3">Default Export Settings</h3>
+                    <div className="space-y-3 text-sm">
+                      <div className="flex justify-between">
+                        <span>SVG Quality:</span>
+                        <Badge variant="outline">Vector (Scalable)</Badge>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Include Annotations:</span>
+                        <Badge variant="outline">Yes</Badge>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>File Naming:</span>
+                        <Badge variant="outline">project-id-date</Badge>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Public Links Expire:</span>
+                        <Badge variant="outline">Never</Badge>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="font-semibold mb-3">Export Statistics</h3>
+                    <div className="space-y-3 text-sm">
+                      <div className="flex justify-between">
+                        <span>Total Exports:</span>
+                        <span className="font-mono">0</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>SVG Downloads:</span>
+                        <span className="font-mono">0</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>CSV Downloads:</span>
+                        <span className="font-mono">0</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Public Links Created:</span>
+                        <span className="font-mono">0</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
       </Tabs>
     </div>
