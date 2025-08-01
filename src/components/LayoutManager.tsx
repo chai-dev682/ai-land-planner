@@ -74,6 +74,10 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
   
   const [zoningParams, setZoningParams] = useState<ZoningParameters | null>(null);
   const [highlightedLot, setHighlightedLot] = useState<number | null>(null);
+  const [financialAssumptions, setFinancialAssumptions] = useState({
+    avgHomeSalePrice: 450000,
+    developmentCostPerLot: 35000
+  });
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
@@ -304,6 +308,67 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
       mainRoads,
       residentialRoads
     };
+  };
+
+  // Calculate financial metrics for yield report
+  const getFinancialMetrics = () => {
+    const layoutSolution = analysisData?.layoutSolution;
+    const siteData = analysisData?.siteData || analysisData?.buildableArea;
+    
+    if (!layoutSolution) {
+      return {
+        grossSiteAcreage: 0,
+        netBuildableArea: 0,
+        totalLots: 0,
+        averageLotSize: 0,
+        grossProjectRevenue: 0,
+        totalDevelopmentCost: 0,
+        estimatedProfit: 0,
+        profitMargin: 0,
+        revenuePerAcre: 0,
+        costPerSF: 0
+      };
+    }
+
+    // Site areas
+    const grossSiteAcreage = siteData?.totalAcres || 
+                            (layoutSolution.buildableAreaUsed + layoutSolution.detentionArea + (layoutSolution.totalRoadLength * 30)) / 43560;
+    const netBuildableArea = layoutSolution.buildableAreaUsed / 43560; // Convert to acres
+    
+    // Lot metrics
+    const totalLots = layoutSolution.totalLots || 0;
+    const averageLotSize = totalLots > 0 ? Math.round(layoutSolution.buildableAreaUsed / totalLots) : 0;
+    
+    // Financial calculations
+    const grossProjectRevenue = totalLots * financialAssumptions.avgHomeSalePrice;
+    const totalDevelopmentCost = totalLots * financialAssumptions.developmentCostPerLot;
+    const estimatedProfit = grossProjectRevenue - totalDevelopmentCost;
+    const profitMargin = grossProjectRevenue > 0 ? (estimatedProfit / grossProjectRevenue) * 100 : 0;
+    
+    // Additional metrics
+    const revenuePerAcre = grossSiteAcreage > 0 ? grossProjectRevenue / grossSiteAcreage : 0;
+    const costPerSF = layoutSolution.buildableAreaUsed > 0 ? totalDevelopmentCost / layoutSolution.buildableAreaUsed : 0;
+
+    return {
+      grossSiteAcreage: Math.round(grossSiteAcreage * 100) / 100,
+      netBuildableArea: Math.round(netBuildableArea * 100) / 100,
+      totalLots,
+      averageLotSize,
+      grossProjectRevenue,
+      totalDevelopmentCost,
+      estimatedProfit,
+      profitMargin: Math.round(profitMargin * 10) / 10,
+      revenuePerAcre: Math.round(revenuePerAcre),
+      costPerSF: Math.round(costPerSF * 100) / 100
+    };
+  };
+
+  // Handle financial assumption updates
+  const updateFinancialAssumption = (field: keyof typeof financialAssumptions, value: number) => {
+    setFinancialAssumptions(prev => ({
+      ...prev,
+      [field]: value
+    }));
   };
 
   return (
@@ -1104,17 +1169,283 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
           </div>
         </TabsContent>
 
+        {/* Yield & Financial Report Tab */}
         <TabsContent value="report">
-          <Card>
-            <CardHeader>
-              <CardTitle>Yield Analysis Report</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center text-muted-foreground py-8">
-                Comprehensive yield report coming soon...
-              </div>
-            </CardContent>
-          </Card>
+          <div className="space-y-6">
+            {/* Financial Assumptions */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Settings className="h-5 w-5" />
+                  Financial Assumptions
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="homeSalePrice">Average Home Sale Price</Label>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">$</span>
+                      <input
+                        id="homeSalePrice"
+                        type="number"
+                        value={financialAssumptions.avgHomeSalePrice}
+                        onChange={(e) => updateFinancialAssumption('avgHomeSalePrice', parseInt(e.target.value) || 0)}
+                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                        placeholder="450000"
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground">Estimated average sale price per home</p>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="developmentCost">Development Cost Per Lot</Label>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">$</span>
+                      <input
+                        id="developmentCost"
+                        type="number"
+                        value={financialAssumptions.developmentCostPerLot}
+                        onChange={(e) => updateFinancialAssumption('developmentCostPerLot', parseInt(e.target.value) || 0)}
+                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                        placeholder="35000"
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground">Infrastructure, utilities, and development costs</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Financial Summary */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BarChart3 className="h-5 w-5" />
+                  Yield & Financial Analysis
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {(() => {
+                  const metrics = getFinancialMetrics();
+                  return (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                      {/* Site Metrics */}
+                      <div className="space-y-4">
+                        <h3 className="font-semibold text-lg">Site Analysis</h3>
+                        <div className="space-y-3">
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Gross Site Acreage</span>
+                            <span className="font-mono text-lg font-semibold">{metrics.grossSiteAcreage} ac</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Net Buildable Area</span>
+                            <span className="font-mono text-lg font-semibold">{metrics.netBuildableArea} ac</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Buildable %</span>
+                            <Badge variant="outline">
+                              {metrics.grossSiteAcreage > 0 ? Math.round((metrics.netBuildableArea / metrics.grossSiteAcreage) * 100) : 0}%
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Lot Metrics */}
+                      <div className="space-y-4">
+                        <h3 className="font-semibold text-lg">Lot Yield</h3>
+                        <div className="space-y-3">
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Number of Lots</span>
+                            <span className="font-mono text-lg font-semibold text-primary">{metrics.totalLots}</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Average Lot Size</span>
+                            <span className="font-mono text-lg font-semibold">{metrics.averageLotSize.toLocaleString()} sf</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Density</span>
+                            <Badge variant="outline">
+                              {metrics.grossSiteAcreage > 0 ? Math.round(metrics.totalLots / metrics.grossSiteAcreage * 10) / 10 : 0} lots/ac
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Revenue Analysis */}
+                      <div className="space-y-4">
+                        <h3 className="font-semibold text-lg">Revenue Analysis</h3>
+                        <div className="space-y-3">
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Gross Project Revenue</span>
+                            <span className="font-mono text-lg font-semibold text-green-600">
+                              ${metrics.grossProjectRevenue.toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Revenue Per Acre</span>
+                            <span className="font-mono text-lg font-semibold">
+                              ${metrics.revenuePerAcre.toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Revenue Per Lot</span>
+                            <span className="font-mono text-lg font-semibold">
+                              ${financialAssumptions.avgHomeSalePrice.toLocaleString()}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Profitability */}
+                      <div className="space-y-4">
+                        <h3 className="font-semibold text-lg">Profitability</h3>
+                        <div className="space-y-3">
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Development Cost</span>
+                            <span className="font-mono text-lg font-semibold text-red-600">
+                              ${metrics.totalDevelopmentCost.toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Estimated Profit</span>
+                            <span className={`font-mono text-lg font-semibold ${metrics.estimatedProfit > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                              ${metrics.estimatedProfit.toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Profit Margin</span>
+                            <Badge variant={metrics.profitMargin > 20 ? "default" : metrics.profitMargin > 10 ? "secondary" : "destructive"}>
+                              {metrics.profitMargin}%
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </CardContent>
+            </Card>
+
+            {/* Detailed Financial Breakdown */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Cost Breakdown</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {(() => {
+                    const metrics = getFinancialMetrics();
+                    const infraCost = metrics.totalDevelopmentCost * 0.6; // Infrastructure
+                    const utilityCost = metrics.totalDevelopmentCost * 0.25; // Utilities
+                    const otherCost = metrics.totalDevelopmentCost * 0.15; // Other costs
+                    
+                    return (
+                      <div className="space-y-4">
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm">Infrastructure (60%)</span>
+                            <span className="font-mono">${Math.round(infraCost).toLocaleString()}</span>
+                          </div>
+                          <div className="w-full bg-muted rounded-full h-2">
+                            <div className="bg-blue-500 h-2 rounded-full" style={{width: '60%'}}></div>
+                          </div>
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm">Utilities (25%)</span>
+                            <span className="font-mono">${Math.round(utilityCost).toLocaleString()}</span>
+                          </div>
+                          <div className="w-full bg-muted rounded-full h-2">
+                            <div className="bg-green-500 h-2 rounded-full" style={{width: '25%'}}></div>
+                          </div>
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm">Other Costs (15%)</span>
+                            <span className="font-mono">${Math.round(otherCost).toLocaleString()}</span>
+                          </div>
+                          <div className="w-full bg-muted rounded-full h-2">
+                            <div className="bg-orange-500 h-2 rounded-full" style={{width: '15%'}}></div>
+                          </div>
+                        </div>
+                        
+                        <div className="pt-4 border-t">
+                          <div className="flex justify-between items-center font-semibold">
+                            <span>Total Development Cost</span>
+                            <span className="font-mono">${metrics.totalDevelopmentCost.toLocaleString()}</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Key Performance Indicators</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {(() => {
+                    const metrics = getFinancialMetrics();
+                    return (
+                      <div className="space-y-6">
+                        <div>
+                          <h4 className="font-semibold mb-3">Financial Metrics</h4>
+                          <div className="space-y-2 text-sm">
+                            <div className="flex justify-between">
+                              <span>ROI (Return on Investment):</span>
+                              <span className="font-mono">
+                                {metrics.totalDevelopmentCost > 0 ? Math.round((metrics.estimatedProfit / metrics.totalDevelopmentCost) * 100) : 0}%
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Cost Per Square Foot:</span>
+                              <span className="font-mono">${metrics.costPerSF}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Revenue Per Square Foot:</span>
+                              <span className="font-mono">
+                                ${metrics.totalLots > 0 && metrics.averageLotSize > 0 ? 
+                                  Math.round(financialAssumptions.avgHomeSalePrice / metrics.averageLotSize * 100) / 100 : 0}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div>
+                          <h4 className="font-semibold mb-3">Development Efficiency</h4>
+                          <div className="space-y-2 text-sm">
+                            <div className="flex justify-between">
+                              <span>Lots Per Gross Acre:</span>
+                              <span className="font-mono">
+                                {metrics.grossSiteAcreage > 0 ? Math.round(metrics.totalLots / metrics.grossSiteAcreage * 10) / 10 : 0}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Lots Per Net Acre:</span>
+                              <span className="font-mono">
+                                {metrics.netBuildableArea > 0 ? Math.round(metrics.totalLots / metrics.netBuildableArea * 10) / 10 : 0}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Land Utilization:</span>
+                              <span className="font-mono">
+                                {metrics.grossSiteAcreage > 0 ? Math.round((metrics.netBuildableArea / metrics.grossSiteAcreage) * 100) : 0}%
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
         </TabsContent>
 
         <TabsContent value="export">
