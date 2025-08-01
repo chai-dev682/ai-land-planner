@@ -115,17 +115,18 @@ export const LayoutVersionsTab: React.FC<LayoutVersionsTabProps> = ({
       
       const { error } = await supabase
         .from('layout_versions')
-        .insert([{
+        .insert({
           project_id: projectId,
           user_id: user?.id,
+          version_number: 1, // Will be auto-incremented by trigger
           layout_data: currentAnalysisData,
           version_name: versionName || null,
           notes: versionNotes || null,
-          layout_engine: zoningParams?.layout_engine || 'unknown',
+          layout_engine: zoningParams?.layout_engine || 'grid_heuristic',
           total_lots: summary.totalLots,
           total_road_length: summary.roadLength,
           efficiency_score: summary.efficiency
-        }]);
+        });
 
       if (error) throw error;
 
