@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { toast } from 'sonner';
 // @ts-ignore
-import shapefile from 'shapefile';
+import * as shapefile from 'shapefile';
 
 interface ShapefileProcessorProps {
   onShapefileLoad?: (features: any[]) => void;
