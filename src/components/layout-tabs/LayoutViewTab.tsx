@@ -181,7 +181,6 @@ export const LayoutViewTab: React.FC<LayoutViewTabProps> = ({
                   <SVGLayoutOverlay
                     analysisData={analysisData}
                     surveyImageUrl={surveyImageUrl}
-                    highlightedLot={highlightedLot}
                   />
                 </div>
               ) : (
