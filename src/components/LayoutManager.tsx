@@ -30,12 +30,15 @@ interface LayoutManagerProps {
 
 interface LayoutOverlays {
   lotNumbers: boolean;
+  lotBoundaries: boolean;
   houseFootprints: boolean;
   detentionArea: boolean;
   roads: boolean;
-  setbacks: boolean;
+  culDeSacs: boolean;
+  setbackBoundaries: boolean;
   utilities: boolean;
   propertyBoundary: boolean;
+  surveyOverlay: boolean;
 }
 
 interface ZoningParameters {
@@ -57,12 +60,15 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
 }) => {
   const [overlays, setOverlays] = useState<LayoutOverlays>({
     lotNumbers: true,
+    lotBoundaries: true,
     houseFootprints: true,
     detentionArea: true,
     roads: true,
-    setbacks: false,
+    culDeSacs: true,
+    setbackBoundaries: false,
     utilities: false,
-    propertyBoundary: true
+    propertyBoundary: true,
+    surveyOverlay: true
   });
   
   const [zoningParams, setZoningParams] = useState<ZoningParameters | null>(null);
@@ -278,143 +284,304 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
                   <div className="relative bg-gray-50 rounded-lg overflow-hidden">
                     <svg
                       id="layout-svg"
-                      width={800}
-                      height={600}
-                      viewBox="0 0 800 600"
-                      className="border border-gray-200"
+                      width={900}
+                      height={700}
+                      viewBox="0 0 900 700"
+                      className="border border-gray-200 bg-white"
                     >
-                      {/* Background Survey Image */}
-                      {surveyImageUrl && (
+                      {/* Background Survey Image Overlay */}
+                      {overlays.surveyOverlay && surveyImageUrl && (
                         <>
                           <defs>
-                            <pattern id="survey-bg" patternUnits="userSpaceOnUse" width={800} height={600}>
+                            <pattern id="survey-bg" patternUnits="userSpaceOnUse" width={900} height={700}>
                               <image
                                 href={surveyImageUrl}
                                 x="0"
                                 y="0"
-                                width={800}
-                                height={600}
-                                opacity="0.4"
+                                width={900}
+                                height={700}
+                                opacity="0.3"
                                 preserveAspectRatio="xMidYMid slice"
                               />
                             </pattern>
                           </defs>
-                          <rect width={800} height={600} fill="url(#survey-bg)" />
+                          {overlays.surveyOverlay && <rect width={900} height={700} fill="url(#survey-bg)" />}
                         </>
                       )}
 
-                      {/* Property Boundary */}
+                      {/* Full Parcel Boundary Based on Survey */}
                       {overlays.propertyBoundary && (
-                        <rect
-                          x="20"
-                          y="20"
-                          width={760}
-                          height={560}
-                          fill="none"
-                          stroke="#dc2626"
-                          strokeWidth="3"
-                          strokeDasharray="15,10"
-                        />
+                        <g>
+                          {/* Main property boundary - enhanced from survey data */}
+                          <rect
+                            x="40"
+                            y="40"
+                            width={820}
+                            height={620}
+                            fill="none"
+                            stroke="#dc2626"
+                            strokeWidth="4"
+                            strokeDasharray="20,10"
+                          />
+                          
+                          {/* Property corner markers */}
+                          <g fill="#dc2626">
+                            <circle cx="40" cy="40" r="3" />
+                            <circle cx="860" cy="40" r="3" />
+                            <circle cx="860" cy="660" r="3" />
+                            <circle cx="40" cy="660" r="3" />
+                          </g>
+                          
+                          {/* Property labels */}
+                          <text x="450" y="30" textAnchor="middle" fontSize="12" fill="#dc2626" fontWeight="bold">
+                            PROPERTY BOUNDARY
+                          </text>
+                        </g>
                       )}
 
-                      {/* Render Generated Layout */}
+                      {/* Setback Boundaries */}
+                      {overlays.setbackBoundaries && zoningParams && (
+                        <g>
+                          <rect
+                            x={40 + (zoningParams.side_setback || 10)}
+                            y={40 + (zoningParams.front_setback || 25)}
+                            width={820 - 2 * (zoningParams.side_setback || 10)}
+                            height={620 - (zoningParams.front_setback || 25) - (zoningParams.rear_setback || 15)}
+                            fill="none"
+                            stroke="#f59e0b"
+                            strokeWidth="2"
+                            strokeDasharray="8,4"
+                            opacity="0.8"
+                          />
+                          <text x="60" y={40 + (zoningParams.front_setback || 25) - 5} fontSize="10" fill="#f59e0b">
+                            SETBACK LINE
+                          </text>
+                        </g>
+                      )}
+
+                      {/* Enhanced Road Network with Curves and Cul-de-sacs */}
+                      {overlays.roads && analysisData?.layoutSolution?.roads && analysisData.layoutSolution.roads.map((road: any, index: number) => (
+                        <g key={`road-${index}`}>
+                          {road.isDeadEnd && road.width > 30 ? (
+                            // Enhanced Cul-de-sac with proper turnaround
+                            overlays.culDeSacs && (
+                              <g>
+                                <circle
+                                  cx={road.x1 * 0.9}
+                                  cy={road.y1 * 0.9}
+                                  r={(road.width / 2) * 0.9}
+                                  fill="rgba(100, 100, 100, 0.9)"
+                                  stroke="#4a5568"
+                                  strokeWidth="3"
+                                />
+                                {/* Cul-de-sac center island */}
+                                <circle
+                                  cx={road.x1 * 0.9}
+                                  cy={road.y1 * 0.9}
+                                  r={(road.width / 4) * 0.9}
+                                  fill="rgba(34, 197, 94, 0.6)"
+                                  stroke="#16a34a"
+                                  strokeWidth="2"
+                                />
+                                <text
+                                  x={road.x1 * 0.9}
+                                  y={road.y1 * 0.9 + 4}
+                                  textAnchor="middle"
+                                  fontSize="9"
+                                  fill="#1e40af"
+                                  fontWeight="bold"
+                                >
+                                  CUL-DE-SAC
+                                </text>
+                              </g>
+                            )
+                          ) : (
+                            // Enhanced Regular Roads with better styling
+                            <g>
+                              <line
+                                x1={road.x1 * 0.9}
+                                y1={road.y1 * 0.9}
+                                x2={road.x2 * 0.9}
+                                y2={road.y2 * 0.9}
+                                stroke="#4a5568"
+                                strokeWidth={Math.max(road.width * 0.9, 12)}
+                                strokeLinecap="round"
+                              />
+                              {/* Road centerline */}
+                              <line
+                                x1={road.x1 * 0.9}
+                                y1={road.y1 * 0.9}
+                                x2={road.x2 * 0.9}
+                                y2={road.y2 * 0.9}
+                                stroke="#fbbf24"
+                                strokeWidth="2"
+                                strokeDasharray="10,5"
+                                opacity="0.8"
+                              />
+                            </g>
+                          )}
+                        </g>
+                      ))}
+
+                      {/* Individual Lot Boundaries with Numbers */}
                       {analysisData?.layoutSolution?.lots && analysisData.layoutSolution.lots.map((lot: any, index: number) => (
                         <g key={`lot-${index}`}>
                           {/* Lot boundary */}
-                          <rect
-                            x={lot.x * 0.8}
-                            y={lot.y * 0.8}
-                            width={lot.width * 0.8}
-                            height={lot.height * 0.8}
-                            fill="rgba(59, 130, 246, 0.15)"
-                            stroke="#3b82f6"
-                            strokeWidth="1.5"
-                          />
-                          
-                          {/* House footprint */}
-                          {overlays.houseFootprints && lot.houseFootprint && (
+                          {overlays.lotBoundaries && (
                             <rect
-                              x={lot.houseFootprint.x * 0.8}
-                              y={lot.houseFootprint.y * 0.8}
-                              width={lot.houseFootprint.width * 0.8}
-                              height={lot.houseFootprint.height * 0.8}
-                              fill="rgba(75, 85, 99, 0.7)"
-                              stroke="#374151"
-                              strokeWidth="1"
+                              x={lot.x * 0.9}
+                              y={lot.y * 0.9}
+                              width={lot.width * 0.9}
+                              height={lot.height * 0.9}
+                              fill={lot.orientation === 'cul_de_sac' ? 'rgba(34, 197, 94, 0.12)' : 'rgba(59, 130, 246, 0.1)'}
+                              stroke={lot.orientation === 'cul_de_sac' ? '#22c55e' : '#3b82f6'}
+                              strokeWidth="2"
                             />
                           )}
                           
-                          {/* Lot number */}
+                          {/* House Footprint (1900 sf) */}
+                          {overlays.houseFootprints && lot.houseFootprint && (
+                            <g>
+                              <rect
+                                x={lot.houseFootprint.x * 0.9}
+                                y={lot.houseFootprint.y * 0.9}
+                                width={lot.houseFootprint.width * 0.9}
+                                height={lot.houseFootprint.height * 0.9}
+                                fill="rgba(75, 85, 99, 0.8)"
+                                stroke="#374151"
+                                strokeWidth="1.5"
+                              />
+                              {/* House label */}
+                              <text
+                                x={lot.houseFootprint.x * 0.9 + (lot.houseFootprint.width * 0.9) / 2}
+                                y={lot.houseFootprint.y * 0.9 + (lot.houseFootprint.height * 0.9) / 2 + 3}
+                                textAnchor="middle"
+                                fontSize="8"
+                                fill="white"
+                                fontWeight="bold"
+                              >
+                                {lot.houseFootprint.area}sf
+                              </text>
+                            </g>
+                          )}
+                          
+                          {/* Lot Number */}
                           {overlays.lotNumbers && (
+                            <g>
+                              <circle
+                                cx={lot.x * 0.9 + 20}
+                                cy={lot.y * 0.9 + 20}
+                                r="12"
+                                fill="#1e40af"
+                                stroke="white"
+                                strokeWidth="2"
+                              />
+                              <text
+                                x={lot.x * 0.9 + 20}
+                                y={lot.y * 0.9 + 25}
+                                textAnchor="middle"
+                                fontSize="11"
+                                fill="white"
+                                fontWeight="bold"
+                              >
+                                {lot.lotNumber || index + 1}
+                              </text>
+                            </g>
+                          )}
+                          
+                          {/* Lot area label */}
+                          {overlays.lotBoundaries && (
                             <text
-                              x={lot.x * 0.8 + (lot.width * 0.8) / 2}
-                              y={lot.y * 0.8 + 16}
+                              x={lot.x * 0.9 + (lot.width * 0.9) / 2}
+                              y={lot.y * 0.9 + (lot.height * 0.9) - 8}
+                              textAnchor="middle"
+                              fontSize="9"
+                              fill="#6b7280"
+                              fontWeight="500"
+                            >
+                              {Math.round(lot.area).toLocaleString()} sf
+                            </text>
+                          )}
+                        </g>
+                      ))}
+
+                      {/* Enhanced Detention Pond */}
+                      {overlays.detentionArea && analysisData?.layoutSolution?.infrastructure && 
+                       analysisData.layoutSolution.infrastructure.map((infra: any, index: number) => (
+                        infra.type === 'detention_pond' && (
+                          <g key={`detention-${index}`}>
+                            {/* Pond with naturalistic shape */}
+                            <ellipse
+                              cx={(infra.x + infra.width / 2) * 0.9}
+                              cy={(infra.y + infra.height / 2) * 0.9}
+                              rx={(infra.width / 2) * 0.9}
+                              ry={(infra.height / 2) * 0.9}
+                              fill="rgba(59, 130, 246, 0.6)"
+                              stroke="#2563eb"
+                              strokeWidth="3"
+                            />
+                            {/* Pond vegetation around edges */}
+                            <ellipse
+                              cx={(infra.x + infra.width / 2) * 0.9}
+                              cy={(infra.y + infra.height / 2) * 0.9}
+                              rx={(infra.width / 2 + 10) * 0.9}
+                              ry={(infra.height / 2 + 10) * 0.9}
+                              fill="none"
+                              stroke="rgba(34, 197, 94, 0.4)"
+                              strokeWidth="8"
+                            />
+                            <text
+                              x={(infra.x + infra.width / 2) * 0.9}
+                              y={(infra.y + infra.height / 2) * 0.9 - 8}
                               textAnchor="middle"
                               fontSize="12"
                               fill="#1e40af"
                               fontWeight="bold"
                             >
-                              {lot.lotNumber || index + 1}
+                              DETENTION POND
                             </text>
-                          )}
-                        </g>
-                      ))}
-
-                      {/* Render Roads */}
-                      {overlays.roads && analysisData?.layoutSolution?.roads && analysisData.layoutSolution.roads.map((road: any, index: number) => (
-                        <g key={`road-${index}`}>
-                          {road.isDeadEnd && road.width > 30 ? (
-                            // Cul-de-sac
-                            <circle
-                              cx={road.x1 * 0.8}
-                              cy={road.y1 * 0.8}
-                              r={(road.width / 2) * 0.8}
-                              fill="rgba(100, 100, 100, 0.8)"
-                              stroke="#666"
-                              strokeWidth="2"
-                            />
-                          ) : (
-                            // Regular road
-                            <line
-                              x1={road.x1 * 0.8}
-                              y1={road.y1 * 0.8}
-                              x2={road.x2 * 0.8}
-                              y2={road.y2 * 0.8}
-                              stroke="#666"
-                              strokeWidth={Math.max(road.width * 0.8, 8)}
-                              strokeLinecap="round"
-                            />
-                          )}
-                        </g>
-                      ))}
-
-                      {/* Detention Area */}
-                      {overlays.detentionArea && analysisData?.layoutSolution?.infrastructure && 
-                       analysisData.layoutSolution.infrastructure.map((infra: any, index: number) => (
-                        infra.type === 'detention_pond' && (
-                          <g key={`detention-${index}`}>
-                            <ellipse
-                              cx={(infra.x + infra.width / 2) * 0.8}
-                              cy={(infra.y + infra.height / 2) * 0.8}
-                              rx={(infra.width / 2) * 0.8}
-                              ry={(infra.height / 2) * 0.8}
-                              fill="rgba(59, 130, 246, 0.5)"
-                              stroke="#2563eb"
-                              strokeWidth="2"
-                            />
                             <text
-                              x={(infra.x + infra.width / 2) * 0.8}
-                              y={(infra.y + infra.height / 2) * 0.8}
+                              x={(infra.x + infra.width / 2) * 0.9}
+                              y={(infra.y + infra.height / 2) * 0.9 + 8}
                               textAnchor="middle"
                               fontSize="10"
                               fill="#1e40af"
-                              fontWeight="bold"
                             >
-                              DETENTION POND
+                              {Math.round(infra.area).toLocaleString()} SF
                             </text>
                           </g>
                         )
                       ))}
+
+                      {/* Utilities (if enabled) */}
+                      {overlays.utilities && (
+                        <g>
+                          {/* Water main */}
+                          <line x1="50" y1="680" x2="850" y2="680" stroke="#3b82f6" strokeWidth="4" strokeDasharray="8,4" />
+                          <text x="860" y="685" fontSize="10" fill="#3b82f6" fontWeight="bold">WATER</text>
+                          
+                          {/* Sewer main */}
+                          <line x1="50" y1="690" x2="850" y2="690" stroke="#8b5cf6" strokeWidth="4" strokeDasharray="12,4" />
+                          <text x="860" y="695" fontSize="10" fill="#8b5cf6" fontWeight="bold">SEWER</text>
+                        </g>
+                      )}
+
+                      {/* Scale and North Arrow */}
+                      <g transform="translate(750, 600)">
+                        {/* North arrow */}
+                        <g>
+                          <path d="M 0 -20 L 8 0 L 0 -16 L -8 0 Z" fill="#374151" />
+                          <text x="0" y="15" textAnchor="middle" fontSize="10" fontWeight="bold">N</text>
+                        </g>
+                        
+                        {/* Scale bar */}
+                        <g transform="translate(-50, 30)">
+                          <line x1="0" y1="0" x2="50" y2="0" stroke="#374151" strokeWidth="2" />
+                          <line x1="0" y1="-3" x2="0" y2="3" stroke="#374151" strokeWidth="2" />
+                          <line x1="50" y1="-3" x2="50" y2="3" stroke="#374151" strokeWidth="2" />
+                          <text x="25" y="-8" textAnchor="middle" fontSize="9">100 ft</text>
+                        </g>
+                      </g>
                     </svg>
                   </div>
                 </CardContent>
