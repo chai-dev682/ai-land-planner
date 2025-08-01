@@ -10,6 +10,7 @@ import { RoadsUtilitiesTab } from '@/components/layout-tabs/RoadsUtilitiesTab';
 import { YieldReportTab } from '@/components/layout-tabs/YieldReportTab';
 import { ExportTab } from '@/components/layout-tabs/ExportTab';
 import { LayoutVersionsTab } from '@/components/layout-tabs/LayoutVersionsTab';
+import { EngineeringTab } from '@/components/layout-tabs/EngineeringTab';
 import { calculateLayoutSummary, type FinancialAssumptions } from '@/utils/layoutCalculations';
 import { 
   MapPin, 
@@ -305,7 +306,7 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
 
       {/* Main Layout Management Interface */}
       <Tabs defaultValue="layout" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-6">
+        <TabsList className="grid w-full grid-cols-7">
           <TabsTrigger value="layout" className="flex items-center gap-2">
             <MapPin className="h-4 w-4" />
             Layout View
@@ -321,6 +322,10 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
           <TabsTrigger value="yield" className="flex items-center gap-2">
             <BarChart3 className="h-4 w-4" />
             Yield Report
+          </TabsTrigger>
+          <TabsTrigger value="engineering" className="flex items-center gap-2">
+            <FileText className="h-4 w-4" />
+            Engineering
           </TabsTrigger>
           <TabsTrigger value="export" className="flex items-center gap-2">
             <Download className="h-4 w-4" />
@@ -364,6 +369,14 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
             analysisData={analysisData}
             financialAssumptions={financialAssumptions}
             onUpdateFinancialAssumption={updateFinancialAssumption}
+          />
+        </TabsContent>
+
+        <TabsContent value="engineering">
+          <EngineeringTab
+            projectId={projectId}
+            analysisData={analysisData}
+            projectName={projectData?.title}
           />
         </TabsContent>
 
