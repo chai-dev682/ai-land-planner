@@ -100,27 +100,36 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
   // Calculate layout summary
   const getLayoutSummary = () => {
     const layoutSolution = analysisData?.layoutSolution;
-    const layoutStats = analysisData?.layoutStatistics;
+    const siteData = analysisData?.siteData || analysisData?.buildableArea;
     
     if (layoutSolution) {
+      const totalAcreage = siteData?.totalAcres || 
+                          (layoutSolution.buildableAreaUsed + layoutSolution.detentionArea + (layoutSolution.totalRoadLength * 30)) / 43560;
+      
       return {
+        totalAcreage: Math.round(totalAcreage * 100) / 100,
         totalLots: layoutSolution.totalLots || 0,
         roadLength: Math.round(layoutSolution.totalRoadLength || 0),
         averageLotSize: layoutSolution.totalLots > 0 ? 
           Math.round(layoutSolution.buildableAreaUsed / layoutSolution.totalLots) : 0,
         efficiency: Math.round((layoutSolution.efficiency || 0) * 100),
         detentionArea: Math.round(layoutSolution.detentionArea || 0),
-        solver: layoutSolution.solverUsed || 'Unknown'
+        solver: layoutSolution.solverUsed || 'Unknown',
+        layoutEngine: zoningParams?.layout_engine || 'unknown'
       };
     }
 
+    // Fallback for no layout solution
+    const fallbackAcreage = siteData?.totalAcres || 5;
     return {
+      totalAcreage: fallbackAcreage,
       totalLots: 0,
       roadLength: 0,
       averageLotSize: 0,
       efficiency: 0,
       detentionArea: 0,
-      solver: 'No Layout Generated'
+      solver: 'No Layout Generated',
+      layoutEngine: zoningParams?.layout_engine || 'unknown'
     };
   };
 
@@ -175,51 +184,58 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Layout Summary Bar */}
-      <Card>
-        <CardContent className="p-4">
-          <div className="flex items-center justify-between flex-wrap gap-4">
-            <div className="flex items-center gap-6">
-              <div className="text-center">
-                <div className="text-2xl font-bold text-primary">{summary.totalLots}</div>
-                <div className="text-sm text-muted-foreground">Total Lots</div>
+      {/* Sticky Layout Summary Bar */}
+      <div className="sticky top-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b">
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between flex-wrap gap-4">
+              <div className="flex items-center gap-6">
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-primary">{summary.totalAcreage}</div>
+                  <div className="text-sm text-muted-foreground">Site Acreage</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-primary">{summary.totalLots}</div>
+                  <div className="text-sm text-muted-foreground">Lots Generated</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-2xl font-bold">{summary.averageLotSize.toLocaleString()}</div>
+                  <div className="text-sm text-muted-foreground">Avg Lot Size (sf)</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-2xl font-bold">{summary.roadLength.toLocaleString()}</div>
+                  <div className="text-sm text-muted-foreground">Total Road Length (ft)</div>
+                </div>
+                <div className="text-center">
+                  <Badge variant={summary.layoutEngine === 'constraint_based' ? 'default' : 'secondary'} className="px-3 py-1">
+                    <div className="text-center">
+                      <div className="text-sm font-semibold">
+                        {summary.layoutEngine === 'constraint_based' ? 'Constraint-Based' : 'Grid Heuristic'}
+                      </div>
+                      <div className="text-xs opacity-80">Layout Engine</div>
+                    </div>
+                  </Badge>
+                </div>
               </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold">{summary.roadLength.toLocaleString()}</div>
-                <div className="text-sm text-muted-foreground">Road Length (ft)</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold">{summary.averageLotSize.toLocaleString()}</div>
-                <div className="text-sm text-muted-foreground">Avg Lot Size (sf)</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-green-600">{summary.efficiency}%</div>
-                <div className="text-sm text-muted-foreground">Efficiency</div>
-              </div>
-            </div>
-            
-            <div className="flex items-center gap-4">
-              <Badge variant="outline" className="text-sm">
-                {zoningParams?.layout_engine === 'constraint_based' ? 'Constraint-Based Solver' : 'Grid Heuristic Solver'}
-              </Badge>
-              <div className="flex gap-2">
+              
+              <div className="flex items-center gap-2">
                 <Button size="sm" variant="outline" onClick={() => exportLayout('svg')}>
                   <Download className="h-4 w-4 mr-2" />
-                  Export SVG
+                  SVG
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => exportLayout('png')}>
                   <Download className="h-4 w-4 mr-2" />
-                  Export PNG
+                  PNG
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => exportLayout('pdf')}>
                   <Download className="h-4 w-4 mr-2" />
-                  Export PDF
+                  PDF
                 </Button>
               </div>
             </div>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Main Layout Interface */}
       <Tabs defaultValue="layout" className="w-full">
