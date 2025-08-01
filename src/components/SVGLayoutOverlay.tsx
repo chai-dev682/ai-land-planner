@@ -27,10 +27,29 @@ export const SVGLayoutOverlay: React.FC<SVGLayoutOverlayProps> = ({
   const [lotOpacity, setLotOpacity] = useState(0.3);
   const { toast } = useToast();
 
-  // Generate lots from AI subdivision design
+  // Generate lots from AI layout solution
   const generateLots = () => {
-    // First check if we have AI-generated subdivision design
+    // First check if we have AI-generated layout solution
+    if (analysisData?.layoutSolution?.lots) {
+      console.log('SVGLayoutOverlay - Using layoutSolution data');
+      const solutionLots = analysisData.layoutSolution.lots;
+      
+      return solutionLots.map((lot) => ({
+        id: lot.id,
+        x: lot.x,
+        y: lot.y,
+        width: lot.width,
+        height: lot.height,
+        lotNumber: lot.id.split('_').pop() || '1',
+        area: lot.area,
+        frontage: lot.frontage,
+        shape: lot.orientation || 'rectangular'
+      }));
+    }
+    
+    // Check for legacy subdivisionDesign structure
     if (analysisData?.subdivisionDesign?.lots) {
+      console.log('SVGLayoutOverlay - Using subdivisionDesign data');
       const designLots = analysisData.subdivisionDesign.lots;
       const siteData = analysisData.siteData;
       
@@ -88,9 +107,43 @@ export const SVGLayoutOverlay: React.FC<SVGLayoutOverlayProps> = ({
     return lots;
   };
 
-  // Generate road network from AI design
+  // Generate road network from AI layout solution
   const generateRoads = () => {
-    // Use AI-generated roads if available
+    // Use AI-generated layout solution roads if available
+    if (analysisData?.layoutSolution?.roads) {
+      console.log('SVGLayoutOverlay - Using layoutSolution roads');
+      const solutionRoads = analysisData.layoutSolution.roads;
+      
+      return solutionRoads.map((road, index) => {
+        if (road.isDeadEnd) {
+          // Create cul-de-sac
+          return {
+            id: road.id,
+            type: 'cul-de-sac',
+            name: road.id,
+            isCulDeSac: true,
+            centerX: road.x2,
+            centerY: road.y2,
+            radius: road.width / 2,
+            width: road.width
+          };
+        } else {
+          // Regular road
+          return {
+            id: road.id,
+            type: road.type,
+            name: road.id,
+            x1: road.x1,
+            y1: road.y1,
+            x2: road.x2,
+            y2: road.y2,
+            width: road.width
+          };
+        }
+      });
+    }
+    
+    // Use AI-generated subdivision design roads if available (legacy)
     if (analysisData?.subdivisionDesign?.roads) {
       const designRoads = analysisData.subdivisionDesign.roads;
       const siteData = analysisData.siteData;
@@ -429,16 +482,16 @@ export const SVGLayoutOverlay: React.FC<SVGLayoutOverlayProps> = ({
                   return (
                     <g key={`generated-road-${index}`}>
                       <circle
-                        cx={road.x1}
-                        cy={road.y1}
+                        cx={road.x2}
+                        cy={road.y2}
                         r={road.width / 2}
                         fill="rgba(100, 100, 100, 0.8)"
                         stroke="#666"
                         strokeWidth="2"
                       />
                       <text
-                        x={road.x1}
-                        y={road.y1}
+                        x={road.x2}
+                        y={road.y2}
                         textAnchor="middle"
                         fontSize="8"
                         fill="white"

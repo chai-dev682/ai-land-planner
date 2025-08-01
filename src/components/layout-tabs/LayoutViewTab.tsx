@@ -46,6 +46,11 @@ export const LayoutViewTab: React.FC<LayoutViewTabProps> = ({
   surveyImageUrl,
   highlightedLot
 }) => {
+  // Debug logging to see what data we're receiving
+  console.log('LayoutViewTab - analysisData:', analysisData);
+  console.log('LayoutViewTab - has layoutSolution:', !!analysisData?.layoutSolution);
+  console.log('LayoutViewTab - layoutSolution lots count:', analysisData?.layoutSolution?.lots?.length);
+  
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
       {/* Left Panel - Controls */}
