@@ -213,6 +213,66 @@ export type Database = {
           },
         ]
       }
+      layout_versions: {
+        Row: {
+          buildable_area: number | null
+          created_at: string
+          efficiency_score: number | null
+          id: string
+          is_favorite: boolean | null
+          is_primary: boolean | null
+          layout_data: Json
+          layout_engine: string
+          notes: string | null
+          project_id: string
+          total_lots: number | null
+          total_road_length: number | null
+          updated_at: string
+          user_id: string
+          version_name: string | null
+          version_number: number
+          zoning_parameters_id: string | null
+        }
+        Insert: {
+          buildable_area?: number | null
+          created_at?: string
+          efficiency_score?: number | null
+          id?: string
+          is_favorite?: boolean | null
+          is_primary?: boolean | null
+          layout_data: Json
+          layout_engine?: string
+          notes?: string | null
+          project_id: string
+          total_lots?: number | null
+          total_road_length?: number | null
+          updated_at?: string
+          user_id: string
+          version_name?: string | null
+          version_number: number
+          zoning_parameters_id?: string | null
+        }
+        Update: {
+          buildable_area?: number | null
+          created_at?: string
+          efficiency_score?: number | null
+          id?: string
+          is_favorite?: boolean | null
+          is_primary?: boolean | null
+          layout_data?: Json
+          layout_engine?: string
+          notes?: string | null
+          project_id?: string
+          total_lots?: number | null
+          total_road_length?: number | null
+          updated_at?: string
+          user_id?: string
+          version_name?: string | null
+          version_number?: number
+          zoning_parameters_id?: string | null
+        }
+        Relationships: []
+      }
       pricing_tiers: {
         Row: {
           created_at: string
