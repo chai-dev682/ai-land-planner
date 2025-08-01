@@ -115,7 +115,7 @@ export const LayoutVersionsTab: React.FC<LayoutVersionsTabProps> = ({
       
       const { error } = await supabase
         .from('layout_versions')
-        .insert({
+        .insert([{
           project_id: projectId,
           user_id: user?.id,
           layout_data: currentAnalysisData,
@@ -125,7 +125,7 @@ export const LayoutVersionsTab: React.FC<LayoutVersionsTabProps> = ({
           total_lots: summary.totalLots,
           total_road_length: summary.roadLength,
           efficiency_score: summary.efficiency
-        });
+        }]);
 
       if (error) throw error;
 

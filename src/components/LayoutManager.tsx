@@ -55,7 +55,9 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
     setbackBoundaries: false,
     utilities: false,
     propertyBoundary: true,
-    surveyOverlay: true
+    surveyOverlay: true,
+    curvedRoads: false,
+    detentionZones: false
   });
   
   const [zoningParams, setZoningParams] = useState<ZoningParameters | null>(null);

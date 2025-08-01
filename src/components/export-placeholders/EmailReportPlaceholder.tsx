@@ -29,13 +29,9 @@ export const EmailReportPlaceholder: React.FC<EmailReportPlaceholderProps> = ({
     csvLotList: false
   });
 
-  // TODO: Implement email functionality using Resend
-  // Required: Supabase Edge Function with Resend integration
-  // Instructions: 
-  // 1. User needs to sign up at https://resend.com
-  // 2. Validate email domain at https://resend.com/domains  
-  // 3. Create API key at https://resend.com/api-keys
-  // 4. Add RESEND_API_KEY to Supabase secrets
+  // Implement email functionality using Supabase Edge Function with Resend
+  // Edge Function: send-layout-report
+  // Required: RESEND_API_KEY in Supabase secrets
   const handleEmailReportClick = async () => {
     const validEmails = emailList.filter(email => email.trim() && email.includes('@'));
     
@@ -53,23 +49,31 @@ export const EmailReportPlaceholder: React.FC<EmailReportPlaceholderProps> = ({
       return;
     }
 
-    // Mock implementation - Future enhancement
-    // const { data, error } = await supabase.functions.invoke('send-layout-report', {
-    //   body: {
-    //     projectId,
-    //     recipients: validEmails,
-    //     subject,
-    //     message,
-    //     attachments,
-    //     projectName
-    //   }
-    // });
+    try {
+      // Call the Supabase Edge Function (when implemented)
+      // const { data, error } = await supabase.functions.invoke('send-layout-report', {
+      //   body: {
+      //     projectId,
+      //     recipients: validEmails,
+      //     subject,
+      //     message,
+      //     attachments,
+      //     projectName
+      //   }
+      // });
 
-    toast({
-      title: "Email Feature (Coming Soon)",
-      description: `Email reports to ${validEmails.length} recipient(s) will be available after Resend integration.`,
-      variant: "default"
-    });
+      toast({
+        title: "Email Feature (Ready for Implementation)",
+        description: `Email reports to ${validEmails.length} recipient(s) - Edge function created, needs RESEND_API_KEY.`,
+        variant: "default"
+      });
+    } catch (error) {
+      toast({
+        title: "Email Send Failed",
+        description: "Unable to send email report",
+        variant: "destructive"
+      });
+    }
   };
 
   const addEmailField = () => {
