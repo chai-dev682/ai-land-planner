@@ -249,6 +249,63 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
     setHighlightedLot(highlightedLot === lotNumber ? null : lotNumber);
   };
 
+  // Calculate road and utility statistics
+  const getRoadUtilityStats = () => {
+    const layoutSolution = analysisData?.layoutSolution;
+    const siteData = analysisData?.siteData || analysisData?.buildableArea;
+    
+    if (!layoutSolution) {
+      return {
+        totalRoadLength: 0,
+        culDeSacCount: 0,
+        rowWidth: 50,
+        pavementWidth: 24,
+        detentionPondSF: 0,
+        detentionPondPercent: 0,
+        siteAreaSF: 0,
+        mainRoads: 0,
+        residentialRoads: 0
+      };
+    }
+
+    const roads = layoutSolution.roads || [];
+    
+    // Calculate total road length
+    const totalRoadLength = Math.round(layoutSolution.totalRoadLength || 0);
+    
+    // Count cul-de-sacs
+    const culDeSacCount = roads.filter((road: any) => road.isDeadEnd && road.width > 30).length;
+    
+    // Count road types
+    const mainRoads = roads.filter((road: any) => road.type === 'main_collector' || road.type === 'main').length;
+    const residentialRoads = roads.filter((road: any) => road.type === 'residential' || road.type === 'access').length;
+    
+    // Calculate site area
+    const totalAcreage = siteData?.totalAcres || 
+                        (layoutSolution.buildableAreaUsed + layoutSolution.detentionArea + (totalRoadLength * 30)) / 43560;
+    const siteAreaSF = Math.round(totalAcreage * 43560);
+    
+    // Calculate detention pond stats
+    const detentionPondSF = Math.round(layoutSolution.detentionArea || 0);
+    const detentionPondPercent = siteAreaSF > 0 ? Math.round((detentionPondSF / siteAreaSF) * 100 * 10) / 10 : 0;
+    
+    // Use zoning parameters for ROW and pavement width, with defaults
+    const rowWidth = zoningParams?.road_width ? Math.round(zoningParams.road_width * 2.08) : 50; // Convert to ROW
+    const pavementWidth = zoningParams?.road_width || 24;
+
+    return {
+      totalRoadLength,
+      culDeSacCount,
+      rowWidth,
+      pavementWidth,
+      detentionPondSF,
+      detentionPondPercent,
+      siteAreaSF,
+      mainRoads,
+      residentialRoads
+    };
+  };
+
   return (
     <div className="space-y-4">
       {/* Sticky Layout Summary Bar */}
@@ -821,17 +878,230 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
           </Card>
         </TabsContent>
 
+        {/* Road & Utility Plan Tab */}
         <TabsContent value="roads">
-          <Card>
-            <CardHeader>
-              <CardTitle>Roads & Utilities Plan</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center text-muted-foreground py-8">
-                Infrastructure details coming soon...
-              </div>
-            </CardContent>
-          </Card>
+          <div className="space-y-6">
+            {/* Infrastructure Summary */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Road className="h-5 w-5" />
+                  Infrastructure Summary
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {(() => {
+                    const roadStats = getRoadUtilityStats();
+                    return (
+                      <>
+                        <div className="space-y-4">
+                          <h3 className="font-semibold text-lg">Road Network</h3>
+                          <div className="space-y-3">
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-muted-foreground">Total Road Length</span>
+                              <span className="font-mono text-lg font-semibold">{roadStats.totalRoadLength.toLocaleString()} ft</span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-muted-foreground">Number of Cul-de-sacs</span>
+                              <span className="font-mono text-lg font-semibold">{roadStats.culDeSacCount}</span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-muted-foreground">Main Roads</span>
+                              <span className="font-mono text-lg font-semibold">{roadStats.mainRoads}</span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-muted-foreground">Residential Roads</span>
+                              <span className="font-mono text-lg font-semibold">{roadStats.residentialRoads}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-4">
+                          <h3 className="font-semibold text-lg">Road Specifications</h3>
+                          <div className="space-y-3">
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-muted-foreground">Right-of-Way Width</span>
+                              <Badge variant="outline" className="font-mono">
+                                {roadStats.rowWidth} ft
+                              </Badge>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-muted-foreground">Pavement Width</span>
+                              <Badge variant="outline" className="font-mono">
+                                {roadStats.pavementWidth} ft
+                              </Badge>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-muted-foreground">Total ROW Area</span>
+                              <span className="font-mono text-lg font-semibold">
+                                {Math.round(roadStats.totalRoadLength * roadStats.rowWidth).toLocaleString()} sf
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-4">
+                          <h3 className="font-semibold text-lg">Stormwater Management</h3>
+                          <div className="space-y-3">
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-muted-foreground">Site Area</span>
+                              <span className="font-mono text-lg font-semibold">
+                                {roadStats.siteAreaSF.toLocaleString()} sf
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-muted-foreground">Detention Pond Size</span>
+                              <span className="font-mono text-lg font-semibold">
+                                {roadStats.detentionPondSF.toLocaleString()} sf
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-muted-foreground">% of Site Area</span>
+                              <Badge variant={roadStats.detentionPondPercent >= 10 ? "default" : "secondary"}>
+                                {roadStats.detentionPondPercent}%
+                              </Badge>
+                            </div>
+                          </div>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Detailed Infrastructure Plan */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Road Details Table */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Road Network Details</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {analysisData?.layoutSolution?.roads && analysisData.layoutSolution.roads.length > 0 ? (
+                    <div className="space-y-4">
+                      <div className="rounded-md border">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Road ID</TableHead>
+                              <TableHead>Type</TableHead>
+                              <TableHead className="text-right">Length (ft)</TableHead>
+                              <TableHead className="text-right">Width (ft)</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {analysisData.layoutSolution.roads.map((road: any, index: number) => (
+                              <TableRow key={`road-detail-${index}`}>
+                                <TableCell className="font-mono">
+                                  {road.id || `Road ${index + 1}`}
+                                </TableCell>
+                                <TableCell>
+                                  <Badge variant={
+                                    road.type === 'main_collector' || road.type === 'main' ? 'default' : 
+                                    road.isDeadEnd ? 'secondary' : 'outline'
+                                  }>
+                                    {road.isDeadEnd ? 'Cul-de-sac' : 
+                                     road.type === 'main_collector' || road.type === 'main' ? 'Main' : 
+                                     'Residential'}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="text-right font-mono">
+                                  {Math.round(road.length || 0).toLocaleString()}
+                                </TableCell>
+                                <TableCell className="text-right font-mono">
+                                  {Math.round(road.width || 0)}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-center text-muted-foreground py-8">
+                      <Road className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                      <h3 className="text-lg font-semibold mb-2">No Road Data</h3>
+                      <p>Generate a layout to view road details.</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Infrastructure Specifications */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Design Standards</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-6">
+                    <div>
+                      <h4 className="font-semibold mb-3">Road Standards</h4>
+                      <div className="space-y-2 text-sm">
+                        <div className="flex justify-between">
+                          <span>Main Collector ROW:</span>
+                          <span className="font-mono">60 ft</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Residential ROW:</span>
+                          <span className="font-mono">{getRoadUtilityStats().rowWidth} ft</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Pavement Width:</span>
+                          <span className="font-mono">{getRoadUtilityStats().pavementWidth} ft</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Cul-de-sac Radius:</span>
+                          <span className="font-mono">40 ft</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <h4 className="font-semibold mb-3">Utility Standards</h4>
+                      <div className="space-y-2 text-sm">
+                        <div className="flex justify-between">
+                          <span>Water Main:</span>
+                          <span className="font-mono">8" diameter</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Sewer Main:</span>
+                          <span className="font-mono">8" diameter</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Storm Drain:</span>
+                          <span className="font-mono">15" diameter</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Utility Easement:</span>
+                          <span className="font-mono">10 ft</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <h4 className="font-semibold mb-3">Stormwater Management</h4>
+                      <div className="space-y-2 text-sm">
+                        <div className="flex justify-between">
+                          <span>Required Detention:</span>
+                          <span className="font-mono">10% of site</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Provided Detention:</span>
+                          <span className="font-mono">{getRoadUtilityStats().detentionPondPercent}% of site</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Pond Volume:</span>
+                          <span className="font-mono">{Math.round(getRoadUtilityStats().detentionPondSF * 2).toLocaleString()} cf</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
         </TabsContent>
 
         <TabsContent value="report">
