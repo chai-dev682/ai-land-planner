@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { supabase } from '@/integrations/supabase/client';
 import { 
   MapPin, 
@@ -72,6 +73,7 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
   });
   
   const [zoningParams, setZoningParams] = useState<ZoningParameters | null>(null);
+  const [highlightedLot, setHighlightedLot] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
@@ -186,6 +188,65 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
     } finally {
       setLoading(false);
     }
+  };
+
+  // Generate lot data for the table
+  const getLotData = () => {
+    const lots = analysisData?.layoutSolution?.lots || [];
+    return lots.map((lot: any, index: number) => ({
+      lotNumber: lot.lotNumber || index + 1,
+      area: Math.round(lot.area),
+      width: Math.round(lot.width),
+      depth: Math.round(lot.height),
+      frontage: lot.accessRoadId ? "Yes" : "No",
+      buildable: lot.constraints?.allConstraintsMet !== false ? "Yes" : "No",
+      orientation: lot.orientation || "horizontal",
+      houseFootprint: lot.houseFootprint?.area || 0
+    }));
+  };
+
+  // Export lot data as CSV
+  const exportLotListCSV = () => {
+    const lotData = getLotData();
+    if (lotData.length === 0) {
+      toast({
+        title: "No Data",
+        description: "No lot data available to export",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    const headers = ["Lot #", "Area (sf)", "Width (ft)", "Depth (ft)", "Faces Road", "Buildable"];
+    const csvContent = [
+      headers.join(","),
+      ...lotData.map(lot => [
+        lot.lotNumber,
+        lot.area,
+        lot.width,
+        lot.depth,
+        lot.frontage,
+        lot.buildable
+      ].join(","))
+    ].join("\\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `lot-list-${projectId}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+
+    toast({
+      title: "Export Complete",
+      description: "Lot list exported as CSV file"
+    });
+  };
+
+  // Handle lot row click for highlighting
+  const handleLotClick = (lotNumber: number) => {
+    setHighlightedLot(highlightedLot === lotNumber ? null : lotNumber);
   };
 
   return (
@@ -424,86 +485,103 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
                       ))}
 
                       {/* Individual Lot Boundaries with Numbers */}
-                      {analysisData?.layoutSolution?.lots && analysisData.layoutSolution.lots.map((lot: any, index: number) => (
-                        <g key={`lot-${index}`}>
-                          {/* Lot boundary */}
-                          {overlays.lotBoundaries && (
-                            <rect
-                              x={lot.x * 0.9}
-                              y={lot.y * 0.9}
-                              width={lot.width * 0.9}
-                              height={lot.height * 0.9}
-                              fill={lot.orientation === 'cul_de_sac' ? 'rgba(34, 197, 94, 0.12)' : 'rgba(59, 130, 246, 0.1)'}
-                              stroke={lot.orientation === 'cul_de_sac' ? '#22c55e' : '#3b82f6'}
-                              strokeWidth="2"
-                            />
-                          )}
-                          
-                          {/* House Footprint (1900 sf) */}
-                          {overlays.houseFootprints && lot.houseFootprint && (
-                            <g>
+                      {analysisData?.layoutSolution?.lots && analysisData.layoutSolution.lots.map((lot: any, index: number) => {
+                        const lotNumber = lot.lotNumber || index + 1;
+                        const isHighlighted = highlightedLot === lotNumber;
+                        
+                        return (
+                          <g key={`lot-${index}`}>
+                            {/* Lot boundary with highlighting */}
+                            {overlays.lotBoundaries && (
                               <rect
-                                x={lot.houseFootprint.x * 0.9}
-                                y={lot.houseFootprint.y * 0.9}
-                                width={lot.houseFootprint.width * 0.9}
-                                height={lot.houseFootprint.height * 0.9}
-                                fill="rgba(75, 85, 99, 0.8)"
-                                stroke="#374151"
-                                strokeWidth="1.5"
+                                x={lot.x * 0.9}
+                                y={lot.y * 0.9}
+                                width={lot.width * 0.9}
+                                height={lot.height * 0.9}
+                                fill={isHighlighted 
+                                  ? 'rgba(239, 68, 68, 0.3)' 
+                                  : lot.orientation === 'cul_de_sac' 
+                                    ? 'rgba(34, 197, 94, 0.12)' 
+                                    : 'rgba(59, 130, 246, 0.1)'
+                                }
+                                stroke={isHighlighted 
+                                  ? '#ef4444' 
+                                  : lot.orientation === 'cul_de_sac' 
+                                    ? '#22c55e' 
+                                    : '#3b82f6'
+                                }
+                                strokeWidth={isHighlighted ? "4" : "2"}
+                                className={isHighlighted ? "animate-pulse" : ""}
                               />
-                              {/* House label */}
+                            )}
+                            
+                            {/* House Footprint (1900 sf) */}
+                            {overlays.houseFootprints && lot.houseFootprint && (
+                              <g>
+                                <rect
+                                  x={lot.houseFootprint.x * 0.9}
+                                  y={lot.houseFootprint.y * 0.9}
+                                  width={lot.houseFootprint.width * 0.9}
+                                  height={lot.houseFootprint.height * 0.9}
+                                  fill="rgba(75, 85, 99, 0.8)"
+                                  stroke="#374151"
+                                  strokeWidth="1.5"
+                                />
+                                {/* House label */}
+                                <text
+                                  x={lot.houseFootprint.x * 0.9 + (lot.houseFootprint.width * 0.9) / 2}
+                                  y={lot.houseFootprint.y * 0.9 + (lot.houseFootprint.height * 0.9) / 2 + 3}
+                                  textAnchor="middle"
+                                  fontSize="8"
+                                  fill="white"
+                                  fontWeight="bold"
+                                >
+                                  {lot.houseFootprint.area}sf
+                                </text>
+                              </g>
+                            )}
+                            
+                            {/* Lot Number with highlighting */}
+                            {overlays.lotNumbers && (
+                              <g>
+                                <circle
+                                  cx={lot.x * 0.9 + 20}
+                                  cy={lot.y * 0.9 + 20}
+                                  r={isHighlighted ? "16" : "12"}
+                                  fill={isHighlighted ? "#ef4444" : "#1e40af"}
+                                  stroke="white"
+                                  strokeWidth="2"
+                                  className={isHighlighted ? "animate-pulse" : ""}
+                                />
+                                <text
+                                  x={lot.x * 0.9 + 20}
+                                  y={lot.y * 0.9 + 25}
+                                  textAnchor="middle"
+                                  fontSize={isHighlighted ? "12" : "11"}
+                                  fill="white"
+                                  fontWeight="bold"
+                                >
+                                  {lotNumber}
+                                </text>
+                              </g>
+                            )}
+                            
+                            {/* Lot area label */}
+                            {overlays.lotBoundaries && (
                               <text
-                                x={lot.houseFootprint.x * 0.9 + (lot.houseFootprint.width * 0.9) / 2}
-                                y={lot.houseFootprint.y * 0.9 + (lot.houseFootprint.height * 0.9) / 2 + 3}
+                                x={lot.x * 0.9 + (lot.width * 0.9) / 2}
+                                y={lot.y * 0.9 + (lot.height * 0.9) - 8}
                                 textAnchor="middle"
-                                fontSize="8"
-                                fill="white"
-                                fontWeight="bold"
+                                fontSize="9"
+                                fill="#6b7280"
+                                fontWeight="500"
                               >
-                                {lot.houseFootprint.area}sf
+                                {Math.round(lot.area).toLocaleString()} sf
                               </text>
-                            </g>
-                          )}
-                          
-                          {/* Lot Number */}
-                          {overlays.lotNumbers && (
-                            <g>
-                              <circle
-                                cx={lot.x * 0.9 + 20}
-                                cy={lot.y * 0.9 + 20}
-                                r="12"
-                                fill="#1e40af"
-                                stroke="white"
-                                strokeWidth="2"
-                              />
-                              <text
-                                x={lot.x * 0.9 + 20}
-                                y={lot.y * 0.9 + 25}
-                                textAnchor="middle"
-                                fontSize="11"
-                                fill="white"
-                                fontWeight="bold"
-                              >
-                                {lot.lotNumber || index + 1}
-                              </text>
-                            </g>
-                          )}
-                          
-                          {/* Lot area label */}
-                          {overlays.lotBoundaries && (
-                            <text
-                              x={lot.x * 0.9 + (lot.width * 0.9) / 2}
-                              y={lot.y * 0.9 + (lot.height * 0.9) - 8}
-                              textAnchor="middle"
-                              fontSize="9"
-                              fill="#6b7280"
-                              fontWeight="500"
-                            >
-                              {Math.round(lot.area).toLocaleString()} sf
-                            </text>
-                          )}
-                        </g>
-                      ))}
+                            )}
+                          </g>
+                        );
+                      })}
 
                       {/* Enhanced Detention Pond */}
                       {overlays.detentionArea && analysisData?.layoutSolution?.infrastructure && 
@@ -635,16 +713,110 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
           </div>
         </TabsContent>
 
-        {/* Other tabs would be implemented here */}
+        {/* Lot List Tab */}
         <TabsContent value="lots">
           <Card>
             <CardHeader>
-              <CardTitle>Lot Inventory</CardTitle>
+              <CardTitle className="flex items-center justify-between">
+                <span>Lot Inventory</span>
+                <Button onClick={exportLotListCSV} size="sm" variant="outline">
+                  <Download className="h-4 w-4 mr-2" />
+                  Export CSV
+                </Button>
+              </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-center text-muted-foreground py-8">
-                Lot list view coming soon...
-              </div>
+              {getLotData().length > 0 ? (
+                <div className="space-y-4">
+                  {highlightedLot && (
+                    <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                      <p className="text-sm text-blue-800">
+                        <strong>Lot {highlightedLot}</strong> is highlighted in the layout view. Click another row to highlight a different lot, or click the same row to remove highlighting.
+                      </p>
+                    </div>
+                  )}
+                  
+                  <div className="rounded-md border">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-20">Lot #</TableHead>
+                          <TableHead className="text-right">Area (sf)</TableHead>
+                          <TableHead className="text-right">Width (ft)</TableHead>
+                          <TableHead className="text-right">Depth (ft)</TableHead>
+                          <TableHead className="text-center">Faces Road</TableHead>
+                          <TableHead className="text-center">Buildable</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {getLotData().map((lot, index) => (
+                          <TableRow 
+                            key={`lot-row-${lot.lotNumber}`}
+                            className={`cursor-pointer transition-colors ${
+                              highlightedLot === lot.lotNumber 
+                                ? 'bg-red-50 border-red-200 border-2' 
+                                : 'hover:bg-muted/50'
+                            }`}
+                            onClick={() => handleLotClick(lot.lotNumber)}
+                          >
+                            <TableCell className="font-medium">
+                              <div className="flex items-center gap-2">
+                                <div className={`w-4 h-4 rounded-full ${
+                                  lot.orientation === 'cul_de_sac' ? 'bg-green-500' : 'bg-blue-500'
+                                }`} />
+                                {lot.lotNumber}
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-right font-mono">
+                              {lot.area.toLocaleString()}
+                            </TableCell>
+                            <TableCell className="text-right font-mono">
+                              {lot.width}
+                            </TableCell>
+                            <TableCell className="text-right font-mono">
+                              {lot.depth}
+                            </TableCell>
+                            <TableCell className="text-center">
+                              <Badge variant={lot.frontage === "Yes" ? "default" : "secondary"}>
+                                {lot.frontage}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-center">
+                              <Badge variant={lot.buildable === "Yes" ? "default" : "destructive"}>
+                                {lot.buildable}
+                              </Badge>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                  
+                  <div className="flex items-center justify-between text-sm text-muted-foreground pt-4 border-t">
+                    <div className="flex items-center gap-4">
+                      <div className="flex items-center gap-2">
+                        <div className="w-4 h-4 rounded-full bg-blue-500" />
+                        <span>Standard Lots</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="w-4 h-4 rounded-full bg-green-500" />
+                        <span>Cul-de-sac Lots</span>
+                      </div>
+                    </div>
+                    <div>
+                      Total: {getLotData().length} lots | 
+                      Buildable: {getLotData().filter(lot => lot.buildable === "Yes").length} | 
+                      Road Access: {getLotData().filter(lot => lot.frontage === "Yes").length}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center text-muted-foreground py-8">
+                  <Home className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <h3 className="text-lg font-semibold mb-2">No Lots Generated</h3>
+                  <p>Generate a layout to view the lot inventory.</p>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
