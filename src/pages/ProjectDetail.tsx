@@ -512,9 +512,15 @@ const ProjectDetail = () => {
                   </Button>
                   
                   {(!project.survey_file_name || !zoning.zoningType) && (
-                    <p className="text-sm text-muted-foreground">
-                      Please upload a survey file and configure zoning requirements to continue.
-                    </p>
+                    <div className="text-sm text-muted-foreground space-y-1">
+                      <p>Complete the following to enable layout generation:</p>
+                      {!project.survey_file_name && (
+                        <p className="text-orange-600">• Upload a survey file in the Overview tab</p>
+                      )}
+                      {!zoning.zoningType && (
+                        <p className="text-orange-600">• Select a zoning type in the Zoning & Parameters tab</p>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>

@@ -92,6 +92,16 @@ export const ZoningParametersForm: React.FC<ZoningParametersProps> = ({
   const handleSave = async () => {
     if (!user || !projectId) return;
 
+    // Validate required fields
+    if (!parameters.zoning_type) {
+      toast({
+        title: "Validation Error",
+        description: "Please select a zoning type before saving",
+        variant: "destructive"
+      });
+      return;
+    }
+
     setSaving(true);
     try {
       const { data, error } = await supabase
@@ -154,13 +164,13 @@ export const ZoningParametersForm: React.FC<ZoningParametersProps> = ({
         {/* Zoning Classification */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label>Zoning Type</Label>
+            <Label>Zoning Type <span className="text-destructive">*</span></Label>
             <Select
               value={parameters.zoning_type || ''}
               onValueChange={(value) => updateParameter('zoning_type', value)}
             >
-              <SelectTrigger>
-                <SelectValue placeholder="Select zoning type" />
+              <SelectTrigger className={!parameters.zoning_type ? "border-destructive" : ""}>
+                <SelectValue placeholder="Select zoning type (required)" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="residential-single">Single Family Residential</SelectItem>
@@ -170,6 +180,9 @@ export const ZoningParametersForm: React.FC<ZoningParametersProps> = ({
                 <SelectItem value="industrial">Industrial</SelectItem>
               </SelectContent>
             </Select>
+            {!parameters.zoning_type && (
+              <p className="text-sm text-destructive">Zoning type is required for layout generation</p>
+            )}
           </div>
           <div className="space-y-2">
             <Label>Zoning District</Label>
