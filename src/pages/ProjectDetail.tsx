@@ -13,6 +13,7 @@ import { ArrowLeft, Settings, MapPin, Calculator, Brain, Upload } from 'lucide-r
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { FileUpload } from '@/components/FileUpload';
 import { ZoningParametersForm } from '@/components/ZoningParametersForm';
+import { SiteAnalysisTab } from '@/components/SiteAnalysisTab';
 
 interface Project {
   id: string;
@@ -329,9 +330,10 @@ const ProjectDetail = () => {
       </div>
 
       <Tabs defaultValue="overview" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="zoning">Zoning & Parameters</TabsTrigger>
+          <TabsTrigger value="site-analysis">Site Analysis</TabsTrigger>
           <TabsTrigger value="analysis">Generate Layout</TabsTrigger>
         </TabsList>
 
@@ -460,6 +462,13 @@ const ProjectDetail = () => {
               console.log('Zoning parameters saved:', savedParameters);
               // Optionally update local state or refetch data
             }}
+          />
+        </TabsContent>
+
+        <TabsContent value="site-analysis">
+          <SiteAnalysisTab 
+            projectId={project.id}
+            surveyFileUrl={project.survey_file_url}
           />
         </TabsContent>
 

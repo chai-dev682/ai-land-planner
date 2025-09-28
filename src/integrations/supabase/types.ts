@@ -7,7 +7,7 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instanciate createClient with right options
+  // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "12.2.12 (cd3cf9e)"
@@ -443,6 +443,48 @@ export type Database = {
         }
         Relationships: []
       }
+      site_analysis: {
+        Row: {
+          ai_recommendations: string | null
+          created_at: string
+          development_zones: string | null
+          environmental_constraints: string | null
+          id: string
+          natural_features: string | null
+          project_id: string
+          road_access: string | null
+          updated_at: string
+          user_id: string
+          user_notes: string | null
+        }
+        Insert: {
+          ai_recommendations?: string | null
+          created_at?: string
+          development_zones?: string | null
+          environmental_constraints?: string | null
+          id?: string
+          natural_features?: string | null
+          project_id: string
+          road_access?: string | null
+          updated_at?: string
+          user_id: string
+          user_notes?: string | null
+        }
+        Update: {
+          ai_recommendations?: string | null
+          created_at?: string
+          development_zones?: string | null
+          environmental_constraints?: string | null
+          id?: string
+          natural_features?: string | null
+          project_id?: string
+          road_access?: string | null
+          updated_at?: string
+          user_id?: string
+          user_notes?: string | null
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           assigned_at: string | null
@@ -587,8 +629,8 @@ export type Database = {
     Functions: {
       has_role: {
         Args: {
-          _user_id: string
           _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
         }
         Returns: boolean
       }
