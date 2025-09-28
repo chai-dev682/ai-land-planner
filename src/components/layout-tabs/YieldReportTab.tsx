@@ -55,14 +55,14 @@ export const YieldReportTab: React.FC<YieldReportTabProps> = ({
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
-              <Label htmlFor="avg-home-price">Average Home Sale Price</Label>
+              <Label htmlFor="avg-lot-price">Average Lot Sale Price</Label>
               <div className="relative">
                 <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  id="avg-home-price"
+                  id="avg-lot-price"
                   type="number"
-                  value={financialAssumptions.avgHomeSalePrice}
-                  onChange={(e) => onUpdateFinancialAssumption('avgHomeSalePrice', parseInt(e.target.value) || 0)}
+                  value={financialAssumptions.avgLotSalePrice}
+                  onChange={(e) => onUpdateFinancialAssumption('avgLotSalePrice', parseInt(e.target.value) || 0)}
                   className="pl-9"
                 />
               </div>

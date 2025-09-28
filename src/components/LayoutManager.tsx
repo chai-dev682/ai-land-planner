@@ -64,7 +64,7 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
   const [zoningParams, setZoningParams] = useState<ZoningParameters | null>(null);
   const [highlightedLot, setHighlightedLot] = useState<number | null>(null);
   const [financialAssumptions, setFinancialAssumptions] = useState<FinancialAssumptions>({
-    avgHomeSalePrice: 450000,
+    avgLotSalePrice: 450000,
     developmentCostPerLot: 35000
   });
   const [shareableLink, setShareableLink] = useState<string | null>(null);

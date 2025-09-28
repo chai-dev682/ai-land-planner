@@ -51,7 +51,7 @@ export interface LotData {
 }
 
 export interface FinancialAssumptions {
-  avgHomeSalePrice: number;
+  avgLotSalePrice: number;
   developmentCostPerLot: number;
 }
 
@@ -193,7 +193,7 @@ export function calculateFinancialMetrics(
   const averageLotSize = totalLots > 0 ? Math.round(layoutSolution.buildableAreaUsed / totalLots) : 0;
   
   // Financial calculations
-  const grossProjectRevenue = totalLots * financialAssumptions.avgHomeSalePrice;
+  const grossProjectRevenue = totalLots * financialAssumptions.avgLotSalePrice;
   const totalDevelopmentCost = totalLots * financialAssumptions.developmentCostPerLot;
   const estimatedProfit = grossProjectRevenue - totalDevelopmentCost;
   const profitMargin = grossProjectRevenue > 0 ? (estimatedProfit / grossProjectRevenue) * 100 : 0;
