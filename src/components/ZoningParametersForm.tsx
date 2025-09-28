@@ -20,6 +20,7 @@ interface ZoningParams {
   zoning_district: string;
   minimum_lot_size: number | null;
   maximum_lot_coverage: number | null;
+  lot_buildable_coverage: number | null;
   minimum_lot_width: number | null;
   minimum_lot_depth: number | null;
   front_setback: number | null;
@@ -31,6 +32,7 @@ interface ZoningParams {
   minimum_floor_area: number | null;
   maximum_density: number | null;
   minimum_open_space: number | null;
+  minimum_green_space: number | null;
   parking_spaces_per_unit: number | null;
   road_width: number | null;
   sidewalk_width: number | null;
@@ -287,6 +289,16 @@ export const ZoningParametersForm: React.FC<ZoningParametersProps> = ({
               />
             </div>
             <div className="space-y-2">
+              <Label>Lot Buildable Coverage (%)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                value={parameters.lot_buildable_coverage || ''}
+                onChange={(e) => updateParameter('lot_buildable_coverage', e.target.value ? parseFloat(e.target.value) : null)}
+                placeholder="40"
+              />
+            </div>
+            <div className="space-y-2">
               <Label>Minimum Width (ft)</Label>
               <Input
                 type="number"
@@ -384,6 +396,36 @@ export const ZoningParametersForm: React.FC<ZoningParametersProps> = ({
                 value={parameters.utility_easement_width || ''}
                 onChange={(e) => updateParameter('utility_easement_width', e.target.value ? parseFloat(e.target.value) : null)}
                 placeholder="10"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Project Constraints */}
+        <div className="space-y-4">
+          <h3 className="font-semibold flex items-center gap-2">
+            <Target className="h-4 w-4" />
+            Project Constraints
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Minimum Green Space (%)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                value={parameters.minimum_green_space || ''}
+                onChange={(e) => updateParameter('minimum_green_space', e.target.value ? parseFloat(e.target.value) : null)}
+                placeholder="15"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Minimum Open Space (%)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                value={parameters.minimum_open_space || ''}
+                onChange={(e) => updateParameter('minimum_open_space', e.target.value ? parseFloat(e.target.value) : null)}
+                placeholder="20"
               />
             </div>
           </div>
